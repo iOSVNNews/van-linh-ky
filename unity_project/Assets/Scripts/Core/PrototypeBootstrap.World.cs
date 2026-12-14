@@ -1534,7 +1534,10 @@ namespace IOSVN.TuTien.Core
             var sceneTitle = Label("Đang mở sổ truyện…", 29, Gold, TextAnchor.MiddleLeft,
                 new Vector2(.07f,.76f), new Vector2(.93f,.87f), panel);
             var actor = Label("", 20, Gold, TextAnchor.MiddleLeft,
-                new Vector2(.07f,.69f),new Vector2(.93f,.76f),panel);
+                new Vector2(.07f,.69f),new Vector2(.58f,.76f),panel);
+            var titleButton = Button("Đạo hiệu", new Vector2(.61f,.69f),new Vector2(.93f,.76f),Panel,
+                () => { close(); OpenVanLinhTitles(); },panel);
+            var titleText=titleButton.GetComponentInChildren<Text>();
             var portraitSlot = Anchored("StoryPortraitSlot", panel,
                 new Vector2(.07f,.25f),new Vector2(.29f,.67f),Vector2.zero,Vector2.zero);
             var portraitRect = Anchored("StoryPortrait", portraitSlot,
@@ -1583,6 +1586,8 @@ namespace IOSVN.TuTien.Core
                 }
                 sceneTitle.text=result["title"].Str("Sổ truyện");
                 actor.text=result["speaker"].Str();
+                var currentTitle=result["activeTitle"].Str();
+                if(titleText!=null)titleText.text=string.IsNullOrEmpty(currentTitle)?"Đạo hiệu":currentTitle;
                 var portraitId=result["portrait"].Str();
                 var art=(portraitId=="TanMien"||portraitId=="BaTan"||portraitId=="DuHoai")
                     ? Resources.Load<Texture2D>("VLKStory/"+portraitId) : null;
@@ -1630,6 +1635,68 @@ namespace IOSVN.TuTien.Core
                 }
             }
             client.Get(route,Render);
+        }
+
+        private void OpenVanLinhTitles()
+        {
+            if (client == null) { ShowStatus("Chưa kết nối máy chủ."); return; }
+            var panel = Modal("ĐẠO HIỆU",920f,650f,out var close);
+            const string route="/v1/van-linh-ky/story/titles";
+            var note=Label("Đang tra sổ thành tựu…",21,Cream,TextAnchor.MiddleLeft,
+                new Vector2(.07f,.78f),new Vector2(.93f,.86f),panel);
+            var state=Label("",18,Cream,TextAnchor.MiddleLeft,
+                new Vector2(.07f,.13f),new Vector2(.93f,.19f),panel);
+            var controls=new List<Button>();
+            Button("Về sổ truyện",new Vector2(.07f,.04f),new Vector2(.46f,.12f),Panel,
+                () => { close(); OpenVanLinhStory(); },panel);
+            void RenderTitles(J value,string error)
+            {
+                if(panel==null||!panel.gameObject.activeInHierarchy)return;
+                foreach(var b in controls)if(b!=null){b.gameObject.SetActive(false);Destroy(b.gameObject);}
+                controls.Clear();
+                state.text=error??"";
+                if(value.IsNull)
+                {
+                    note.text="Chưa tải được đạo hiệu.";
+                    controls.Add(Button("Thử lại",new Vector2(.53f,.04f),new Vector2(.93f,.12f),Gold,
+                        () => client.Get(route,RenderTitles),panel));
+                    return;
+                }
+                var selected=value["active"]["id"].Str();
+                note.text=string.IsNullOrEmpty(selected)?"Hoàn thành thành tựu để mở đạo hiệu.":
+                    "Đang dùng: "+value["active"]["name"].Str();
+                var revision=value["revision"].Int();
+                void Select(string id)
+                {
+                    foreach(var b in controls)if(b!=null)b.interactable=false;
+                    state.text="Đang lưu…";
+                    client.Post(route,new Dictionary<string,object>{{"title",id},{"revision",revision}},
+                        (next,problem) => {
+                            if(panel==null||!panel.gameObject.activeInHierarchy)return;
+                            if(next.IsNull)client.Get(route,(latest,readError) => RenderTitles(latest,problem??readError));
+                            else RenderTitles(next,problem);
+                        });
+                }
+                var i=0;
+                foreach(var t in value["titles"].Items)
+                {
+                    var id=t["id"].Str();
+                    var canUse=t["earned"].Bool();
+                    var isActive=id==selected;
+                    var x=i % 2 == 0 ? .07f : .51f;
+                    var y=.76f-(i/2)*.142f;
+                    i++;
+                    var title=t["name"].Str()+"\n"+(isActive?"Đang dùng":canUse?"Đã mở":t["requirement"].Str());
+                    var button=Button(title,new Vector2(x,y-.125f),new Vector2(x+.42f,y),
+                        canUse?Gold:Panel, () => Select(id),panel);
+                    button.interactable=canUse&&!isActive;
+                    controls.Add(button);
+                }
+                if(!string.IsNullOrEmpty(selected))
+                    controls.Add(Button("Bỏ đạo hiệu",new Vector2(.53f,.04f),new Vector2(.93f,.12f),Panel,
+                        () => Select(null),panel));
+            }
+            client.Get(route,RenderTitles);
         }
 
         internal void WorldTick() { UpdateMiniPlayer(); TickWorld(); }

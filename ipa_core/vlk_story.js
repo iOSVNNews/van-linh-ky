@@ -1,5 +1,6 @@
 'use strict';
 const {starterKit,starterView}=require('./vlk_starter');
+const {viewTitles}=require('./vlk_titles');
 const chapter = 'hoi-1';
 const portraits={'Tần Miên':'TanMien','Bà Tần':'BaTan','Dư Hoài':'DuHoai'};
 const legacyScenes = {
@@ -383,6 +384,7 @@ function storyRoutes(store,requirePlayer,encounter) {
     }
     function view(state){
         const s=scenesFor(state)[state.scene];
+        const activeTitle=viewTitles(state).active;
         const proofText=state.scene==='flood-accuse'
             ? (state.floodProof==='courier-stake'
                 ? ' Tần Miên kéo người giao lệnh ra khỏi bóng kè: hắn không chối được cái cọc là của mình.'
@@ -413,6 +415,7 @@ function storyRoutes(store,requirePlayer,encounter) {
                 : s.text;
         return {ok:true,chapter:s.chapter||chapter,scene:state.scene,revision:state.revision,title:s.title,speaker:s.speaker,
             ...(portraits[s.speaker]?{portrait:portraits[s.speaker]}:{}),
+            ...(activeTitle?{activeTitle:activeTitle.name}:{}),
             ...(state.scene==='ferry'&&state.starter?{openingKit:starterView(starterKit(state.starter))}:{}),
             ...(state.evidence?{evidence:state.evidence}:{}),...(state.route?{route:state.route}:{}),
             ...(state.prep?{preparation:state.prep}:{}),...(state.orderChoice?{orderChoice:state.orderChoice}:{}),
@@ -433,6 +436,20 @@ function storyRoutes(store,requirePlayer,encounter) {
             choices:available(state).map(({id,label})=>({id,label}))};
     }
     return {
+        ['GET '+key+'/titles']:({user})=>viewTitles(loadProgress(user)),
+        ['POST '+key+'/titles']:({user,body})=>{
+            const state=loadProgress(user);
+            const current=viewTitles(state);
+            if(!body||!Number.isSafeInteger(body.revision)||body.revision!==current.revision)
+                fail('Đạo hiệu đã đổi. Mở lại để xem.');
+            const id=body.title;
+            if(id!==null&&(typeof id!=='string'||!current.titles.some(t=>t.earned&&t.id===id)))
+                fail('Bạn chưa đạt đạo hiệu này.');
+            if(id===(current.active?.id??null))return current;
+            const next={...state,activeTitle:id,titleRevision:current.revision+1};
+            save(user.id,next);
+            return viewTitles(next);
+        },
         ['GET '+key]:({user})=>view(loadProgress(user)),
         ['POST '+key]:({user,body})=>{
             const now=loadProgress(user);

@@ -19,6 +19,7 @@ test('Hồng Hoang branches over the authenticated Unity API and persists three 
     t.after(()=>{if(app?.server.listening)app.close();rmSync(dataDir,{recursive:true,force:true});});
     await start();
     const story='/api/v1/van-linh-ky/story',pw='Story-Fixture-Only-2026';
+    const titles=story+'/titles';
     let now=Date.UTC(2026,11,14,3);
     app.game.clock=()=>now;
     app.game.rng=()=>0.25;
@@ -44,10 +45,14 @@ test('Hồng Hoang branches over the authenticated Unity API and persists three 
     const character=(name,token)=>call('/api/register',{name,gender:'nam',he:'kim',mon:'kiem',
         appearance:'bach_van',talents:['dao_the','kiem_tam','tu_linh']},token);
     assert.equal((await call(story)).status,401);
+    assert.equal((await call(titles)).status,401);
     const a=await register('vanlan'),b=await register('duhoai');
     assert.equal((await call(story,null,a)).status,404);
+    assert.equal((await call(titles,null,a)).status,404);
     assert.equal((await character('Vân Lan',a)).status,200);
     assert.equal((await character('Dư Hoài',b)).status,200);
+    assert.equal((await call(titles,{title:'giu-den',revision:0},a)).status,409);
+    assert.ok((await call(titles,null,a)).json.titles.every(t=>!t.earned));
     const player=Object.values(app.store.data.players).find(p=>p.name==='Vân Lan');
     assert.ok(player);
     const economy=()=>structuredClone({items:player.items,stones:player.stones,hp:player.hp,stamina:player.stamina,cd:player.cd,slots:player.slots,equip:player.equip,injuredUntil:player.injuredUntil});
@@ -402,13 +407,27 @@ test('Hồng Hoang branches over the authenticated Unity API and persists three 
     assert.equal(chronicleB.ending,'watch');
     assert.match(chronicleA.text,/Dư Hoài còn trong sổ/);
     assert.match(chronicleB.text,/chưa ký lời khai/);
+    const earnedA=(await call(titles,null,a)).json;
+    assert.deepEqual(earnedA.titles.filter(t=>t.earned).map(t=>t.id),['giu-deo','qua-ben','giu-khoa','giu-den']);
+    assert.deepEqual((await call(titles,null,b)).json.titles.filter(t=>t.earned).map(t=>t.id),['giu-deo','lan-dau','chia-phien']);
+    assert.equal((await call(titles,{title:'giu-den',revision:0},b)).status,409);
+    const equipped=(await call(titles,{title:'giu-den',revision:earnedA.revision},a)).json;
+    assert.equal(equipped.active.name,'Người Để Đèn');
+    assert.equal((await call(titles,{title:null,revision:earnedA.revision},a)).status,409);
+    const viewWithTitle=(await call(story,null,a)).json;
+    assert.deepEqual(viewWithTitle,{...chronicleA,activeTitle:'Người Để Đèn'});
+    assert.equal((await call(story,null,b)).json.activeTitle,undefined);
     assert.deepEqual(economy(),existing);
 
     const stopped=once(app.server,'close');
     app.close();await stopped;await start();
     const signedIn=(await call('/api/auth/account/login',{identity:'vanlan',password:pw})).json.accessToken;
     const restored=(await call(story,null,signedIn)).json;
-    assert.deepEqual(restored,chronicleA);
+    assert.deepEqual(restored,viewWithTitle);
+    assert.equal((await call(titles,null,signedIn)).json.active.id,'giu-den');
+    const removed=(await call(titles,{title:null,revision:equipped.revision},signedIn)).json;
+    assert.equal(removed.active,null);
+    assert.deepEqual((await call(story,null,signedIn)).json,chronicleA);
     const signedInB=(await call('/api/auth/account/login',{identity:'duhoai',password:pw})).json.accessToken;
     assert.deepEqual((await call(story,null,signedInB)).json,chronicleB);
     assert.equal(restored.floodProof,'bank-stake');assert.equal(restored.floodCost,'courier-escaped');
