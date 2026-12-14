@@ -509,6 +509,7 @@ namespace IOSVN.TuTien.Core
 
         private void OpenSkillsScreen()
         {
+            if (offlinePreview) { OpenOfflineSkills(); return; }
             var back = BackTarget();
             var player = hub["player"];
             var body = OpenScreen("Công Pháp", "Gắn kỹ năng vào ô để dùng trong trận", "cong_phap", back);

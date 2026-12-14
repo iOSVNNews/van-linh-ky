@@ -42,7 +42,7 @@ namespace IOSVN.TuTien.Core
         }
 
         [Serializable] private sealed class OfflineInventoryStack { public string id; public int quantity; }
-        [Serializable] private sealed class OfflineProgressSave { public int hp = 240; public int kills; public int stones = 30000; public int realmIndex; public int experience; public string currentTownId; public string monClass = "kiem"; public List<OfflineInventoryStack> items = new List<OfflineInventoryStack>(); public List<VlkWornItem> worn = new List<VlkWornItem>(); }
+        [Serializable] private sealed class OfflineProgressSave { public int hp = 240; public int kills; public int stones = 30000; public int realmIndex; public int experience; public string currentTownId; public string monClass = "kiem"; public List<OfflineInventoryStack> items = new List<OfflineInventoryStack>(); public List<VlkWornItem> worn = new List<VlkWornItem>(); public List<VlkOfflineSkillPreset> skillPresets; }
 
         private static readonly Color Ink = new Color32(13, 18, 27, 255);
         private static readonly Color Panel = new Color32(25, 33, 43, 255);
@@ -128,7 +128,6 @@ namespace IOSVN.TuTien.Core
         private bool offlineActionRunning;
         private bool offlineProgressLoaded;
         private readonly List<OfflineSkillData> offlineBattleSkills = new List<OfflineSkillData>();
-        private int offlineBattleSkillIndex;
         private readonly VlkOfflineBattleInput offlineBattleInput = new VlkOfflineBattleInput();
         private Button offlineAutoButton;
         private Vector2 offlinePlayerBattlePosition;
@@ -257,9 +256,10 @@ namespace IOSVN.TuTien.Core
                     OfflineSkillData ready = null;
                     if (offlineBattleEnergy > 0)
                     {
-                        for (var i = offlineBattleSkills.Count - 1; i >= Mathf.Max(0, offlineBattleSkills.Count - 5); i--)
+                        for (var i = offlineBattleSkills.Count - 1; i >= 0; i--)
                         {
                             var candidate = offlineBattleSkills[i];
+                            if (candidate == null) continue;
                             if (!offlineSkillReadyAt.TryGetValue(candidate.id, out var readyAt) || Time.time >= readyAt) { ready = candidate; break; }
                         }
                     }
@@ -2186,24 +2186,15 @@ namespace IOSVN.TuTien.Core
         private void PrepareOfflineBattleSkills()
         {
             offlineBattleSkills.Clear();
-            foreach (var skill in offlineHuntCatalog?.skills ?? Array.Empty<OfflineSkillData>())
-            {
-                if (skill == null || skill.mon != offlineProgress.monClass || skill.realm > offlineProgress.realmIndex) continue;
-                if (skill.kind == "escape" || skill.kind == "mana") continue;
-                offlineBattleSkills.Add(skill);
-            }
-            if (offlineBattleSkills.Count == 0)
-                offlineBattleSkills.Add(new OfflineSkillData { id = "kiem_khi_tram", mon = "kiem", name = "Kiếm Khí Trảm", kind = "atk", realm = 0, mp = 14 });
-            offlineBattleSkills.Sort((left, right) => left.realm.CompareTo(right.realm));
-            offlineBattleSkillIndex = offlineBattleSkills.Count - 1;
-            activeOfflineSkill = offlineBattleSkills[offlineBattleSkillIndex];
+            offlineBattleSkills.AddRange(VlkOfflineSkillSlots.Resolve(AvailableOfflineSkills(),CurrentOfflinePreset()));
+            activeOfflineSkill = offlineBattleSkills.FindLast(skill => skill != null);
         }
 
         private void UpdateOfflineSkillPresentation()
         {
             foreach (var skill in offlineBattleSkills)
             {
-                if (!offlineSkillCooldownLabels.TryGetValue(skill.id, out var label) || label == null) continue;
+                if (skill == null || !offlineSkillCooldownLabels.TryGetValue(skill.id, out var label) || label == null) continue;
                 var seconds = offlineSkillReadyAt.TryGetValue(skill.id, out var readyAt) ? Mathf.CeilToInt(Mathf.Max(0f, readyAt - Time.time)) : 0;
                 label.text = seconds > 0 ? seconds.ToString() : "";
                 if (offlineSkillCircleButtons.TryGetValue(skill.id, out var button) && button != null)
@@ -2254,10 +2245,9 @@ namespace IOSVN.TuTien.Core
             AddOfflineBattleCircleIcon(attack, PixelWeaponArt.ForClass(offlineProgress.monClass), "WeaponPixel");
             ChildText(attack.transform, "AttackLabel", 18, Gold, TextAnchor.MiddleCenter, new Vector2(.15f, .01f), new Vector2(.85f, .22f)).text = "ĐÁNH";
             var positions = new[] { new Vector2(.75f, .145f), new Vector2(.795f, .282f), new Vector2(.86f, .39f), new Vector2(.935f, .40f), new Vector2(.97f, .28f) };
-            var first = Mathf.Max(0, offlineBattleSkills.Count - 5);
             for (var i = 0; i < positions.Length; i++)
             {
-                var skill = first + i < offlineBattleSkills.Count ? offlineBattleSkills[first + i] : null;
+                var skill = i < offlineBattleSkills.Count ? offlineBattleSkills[i] : null;
                 var circle = MakeOfflineBattleCircle("SkillSlot" + (i + 1), positions[i], 68f, false, false,
                     skill == null ? null : (Action)(() => OfflineBattleAction(true, skill)));
                 if (skill != null)
@@ -2513,8 +2503,10 @@ namespace IOSVN.TuTien.Core
             if (skill && offlineBattleEnergy <= 0) { offlineBattleMessage.text = "Linh lực đã cạn · đánh thường để tiếp tục."; return; }
             if (skill)
             {
-                activeOfflineSkill = selected ?? activeOfflineSkill;
-                if (activeOfflineSkill != null && offlineSkillReadyAt.TryGetValue(activeOfflineSkill.id, out var readyAt) && Time.time < readyAt) return;
+                var equipped = selected ?? activeOfflineSkill;
+                if (equipped == null || !offlineBattleSkills.Contains(equipped)) return;
+                if (offlineSkillReadyAt.TryGetValue(equipped.id, out var readyAt) && Time.time < readyAt) return;
+                activeOfflineSkill = equipped;
             }
             var range = Vector2.Distance(offlinePlayerFighter.localPosition, offlineMonsterFighter.localPosition);
             if (range > 250f) { offlineBattleMessage.text = "Ngoài tầm đánh. Tiến lại gần yêu thú."; return; }
