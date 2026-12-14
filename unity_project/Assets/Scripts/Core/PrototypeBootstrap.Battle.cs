@@ -96,7 +96,11 @@ namespace IOSVN.TuTien.Core
         internal Sprite BattleSkillIcon(J skill)
         {
             // every player skill has its own painted icon now; the generic glyphs stay as a fallback
-            var paintedSkill = PaintedArt.Skill(skill["id"].Str());
+            var id = skill["id"].Str();
+            if (id == "vlk-sword-rain") return BattleUiIcon("swords");
+            if (id == "vlk-bamboo-sweep") return BattleInkIcons.Skill("Thủy", "thuy");
+            if (id == "vlk-lay-nuong") return BattleUiIcon("shield");
+            var paintedSkill = PaintedArt.Skill(id);
             if (paintedSkill != null) return paintedSkill;
             var name = skill["name"].Str().ToLowerInvariant();
             var icon = skill["kind"].Str() == "mana" ? "mp" : name.Contains("ngự kiếm") ? "flight" : name.Contains("kiếm") ? "mon_kiem" : name.Contains("quyền") ? "mon_quyen" : name.Contains("hộ") ? "shield" : null;
@@ -154,6 +158,7 @@ namespace IOSVN.TuTien.Core
         private J battle;
         private double serverOffset;          // server ms - local ms
         private bool over;
+        private bool openingSkillPending;
         private bool applied;
         private float nextPoll;
         private bool attackHeld;
@@ -469,7 +474,7 @@ namespace IOSVN.TuTien.Core
                 var skill = skills[i];
                 var index = i;
                 var locked = skill["locked"].Bool() || string.IsNullOrEmpty(skill["id"].Str());
-                var skillElement = BattleFx.ElementOfSkill(skill["name"].Str(), element);
+                var skillElement = skill["element"].Str(BattleFx.ElementOfSkill(skill["name"].Str(), element));
                 RoundButton(rect, null, null, new Color32(20, 26, 30, 230), locked ? (Action)null : () => PerformSkill(index), 18,
                     locked ? (Color?)new Color(.7f, .7f, .7f, .7f) : Color.Lerp(BattleFx.ElementColor(skillElement), new Color32(160, 177, 176, 255), .8f));
                 var icon = InkUi.Simple(rect, "Icon", locked ? owner.BattleUiIcon("lock") : owner.BattleSkillIcon(skill), locked ? new Color(1, 1, 1, .4f) : Color.white, Vector2.zero);
@@ -875,6 +880,12 @@ namespace IOSVN.TuTien.Core
                 return;
             }
 
+            if (battle["openingKit"].IsObject)
+            {
+                PerformOpeningSkill(index, skill);
+                return;
+            }
+
             var kind = skill["kind"].Str();
             hero.Play(kind == "atk" || kind == "multi" ? FighterAction.Attack : FighterAction.Cast);
             GameAudioController.Instance?.PlaySkillEffect();
@@ -912,6 +923,56 @@ namespace IOSVN.TuTien.Core
                     var crit = r["crit"].Bool();
                     Float(monsterPos + new Vector2(UnityEngine.Random.Range(-40f, 40f), monster.Height * .8f), msg, crit ? new Color32(255, 214, 90, 255) : new Color32(255, 246, 230, 255), crit || big ? 30 : 24);
                 }
+                if (result["state"].IsObject) owner.BattleRefreshHub(result["state"]);
+                if (result["battle"].IsObject) Apply(result["battle"]);
+            });
+        }
+
+        private void PerformOpeningSkill(int index, J skill)
+        {
+            if (openingSkillPending) return;
+            openingSkillPending = true;
+            client.Post("/battle/act", new Dictionary<string, object> { { "a", "skill" }, { "i", index } }, (result, error) =>
+            {
+                if (this == null) return;
+                openingSkillPending = false;
+                if (over) return;
+                if (error != null) { owner.BattleToast(error, true); return; }
+                var r = result["result"];
+                var msg = owner.BattleClean(r["msg"].Str());
+                if (r["ok"].Bool())
+                {
+                    var stage = HeroStage();
+                    var id = skill["id"].Str();
+                    var name = owner.BattleClean(skill["name"].Str());
+                    var el = skill["element"].Str("kim");
+                    var guard = id == "vlk-lay-nuong";
+                    hero.Play(guard ? FighterAction.Cast : FighterAction.Attack);
+                    GameAudioController.Instance?.PlaySkillEffect();
+                    Float(playerPos + new Vector2(0, hero.Height * .96f), name, BattleFx.ElementColor(el), 31);
+                    if (guard)
+                    {
+                        BattleFx.Spawn(stage.Arena, "guard", el, stage.CasterCentre, 1.18f);
+                        BattleFx.Behind(BattleFx.OnGround(stage.Arena, "cast", el, stage.CasterGround, 1.1f, false, 0f, .6f), stage.Back);
+                    }
+                    else if (id == "vlk-bamboo-sweep")
+                    {
+                        BattleFx.Spawn(stage.Arena, "slash", el, stage.TargetCentre, .86f, stage.Right, -26f);
+                        BattleFx.Spawn(stage.Arena, "slash", el, stage.TargetCentre, 1.02f, stage.Right, 26f, .11f);
+                    }
+                    else
+                        BattleFx.Spawn(stage.Arena, "slash", el, stage.TargetCentre, 1.14f, stage.Right, -32f);
+                    if (!guard && r["dmg"].Num() > 0f)
+                    {
+                        monster.Hit(.2f);
+                        Shake(.28f);
+                    }
+                    if (!string.IsNullOrEmpty(msg))
+                        Float(guard ? playerPos + new Vector2(0, hero.Height * .75f) :
+                            monsterPos + new Vector2(0, monster.Height * .75f), msg, BattleFx.ElementColor(el), 25);
+                }
+                else if (!string.IsNullOrEmpty(msg))
+                    Float(playerPos + new Vector2(0, hero.Height * .85f), msg, Cream, 24);
                 if (result["state"].IsObject) owner.BattleRefreshHub(result["state"]);
                 if (result["battle"].IsObject) Apply(result["battle"]);
             });

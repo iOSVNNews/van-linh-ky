@@ -1,5 +1,7 @@
 'use strict';
+const {starterKit,starterView}=require('./vlk_starter');
 const chapter = 'hoi-1';
+const portraits={'Tần Miên':'TanMien','Bà Tần':'BaTan','Dư Hoài':'DuHoai'};
 const legacyScenes = {
     inn: {
         speaker:'Bà Tần', title:'Bát cơm thứ hai',
@@ -30,8 +32,9 @@ const legacyScenes = {
 const hongHoang = {
     inn:{
         speaker:'Bà Tần',title:'Bát cơm trên lưng rồng',
-        text:'Nền đất trở mình. Bà Tần chụp bát cơm thứ hai trước khi nó rơi xuống khe, rồi ngồi thừ ra, không nhớ mình vừa cứu bát cơm cho ai. Ngoài hiên, Tần Miên gọi mẹ. Bà quay lại: “Con nhà ai mà đứng ngoài mưa?” Sau lưng cô, mặt sông nổi lên một hàng vảy lớn bằng mái nhà.',
-        actions:[{id:'follow',label:'Đưa hai người ra bến',to:'ferry'}]
+        text:'Nền đất trở mình. Bà Tần chụp bát cơm thứ hai trước khi nó rơi xuống khe, rồi ngồi thừ ra, không nhớ mình vừa cứu bát cơm cho ai. Ngoài hiên, Tần Miên gọi mẹ. Bà quay lại: “Con nhà ai mà đứng ngoài mưa?” Sau lưng cô, mặt sông nổi lên một hàng vảy lớn bằng mái nhà. Bà Tần gạt tấm chiếu, đưa bạn chọn thanh kiếm gỗ sét đánh nhanh hoặc chiếc áo dày chống đòn, rồi chỉ lối xuống bến.',
+        actions:[{id:'follow',label:'Mượn Kiếm Gỗ Sét',to:'ferry',starter:'go-set'},
+            {id:'borrow-robe',label:'Mượn Áo Vân Ti',to:'ferry',starter:'van-ti'}]
     },
     ferry:{
         speaker:'Tần Miên',title:'Nhát đao trên đò',
@@ -293,6 +296,7 @@ for(const key of ['water','seal','watch']){
     };
 }
 
+const stateKit=state=>state.version===2?state.starter||null:null;
 const base=()=>({version:2,scene:'inn',revision:0});
 const scenesFor=state=>state.version===2?hongHoang:legacyScenes;
 const fail=(message,status=409)=>{throw Object.assign(new Error(message),{status});};
@@ -408,6 +412,8 @@ function storyRoutes(store,requirePlayer,encounter) {
                 ? 'Mận trao một phần khóa cho từng làng, mỗi phần phải có hai người chịu trách nhiệm. Đêm đầu có làng cử đủ người, có làng không ai tới; cả đoàn phải đứng nước lạnh đến sáng. Tên của những người mất sẽ trở lại từng cái một, mỗi khi giữ được một mùa nước. Trên hiên, bà Tần gọi con lại, đặt cho cô phần cơm cháy rồi quay sang để thêm một bát cho nhà kế bên.'
                 : s.text;
         return {ok:true,chapter:s.chapter||chapter,scene:state.scene,revision:state.revision,title:s.title,speaker:s.speaker,
+            ...(portraits[s.speaker]?{portrait:portraits[s.speaker]}:{}),
+            ...(state.scene==='ferry'&&state.starter?{openingKit:starterView(starterKit(state.starter))}:{}),
             ...(state.evidence?{evidence:state.evidence}:{}),...(state.route?{route:state.route}:{}),
             ...(state.prep?{preparation:state.prep}:{}),...(state.orderChoice?{orderChoice:state.orderChoice}:{}),
             ...(state.floodProof?{floodProof:state.floodProof,floodCost:state.floodCost}:{}),
@@ -435,11 +441,12 @@ function storyRoutes(store,requirePlayer,encounter) {
             if(!action)fail('Không thể chọn việc này lúc này.');
             const battle=battles[now.scene];
             if(action.id===battle?.action)
-                return {...view(now),battle:encounter.start(user.id,battle.key,now[battle.prepField||'prep'],()=>recordWin(user.id,battle.key))};
+                return {...view(now),battle:encounter.start(user.id,battle.key,now[battle.prepField||'prep'],()=>recordWin(user.id,battle.key),battle.key==='hoi-1-wolf'?stateKit(now):null)};
             if(action.id==='rescue-keeper'&&encounter.isActive(user.id))
                 fail('Hãy rút khỏi trận U Lang trước khi cứu người giữ mõ.');
             const next={...now,scene:action.to,revision:now.revision+1,
                 ...(action.id==='inspect-bowl'?{clue:true}:{}),
+                ...(action.starter?{starter:action.starter}:{}),
                 ...(action.evidence?{evidence:action.evidence}:{}),
                 ...(action.route?{route:action.route}:{}),
                 ...(action.prep?{prep:action.prep}:{}),

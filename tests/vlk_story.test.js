@@ -50,11 +50,16 @@ test('Hồng Hoang branches over the authenticated Unity API and persists three 
     assert.equal((await character('Dư Hoài',b)).status,200);
     const player=Object.values(app.store.data.players).find(p=>p.name==='Vân Lan');
     assert.ok(player);
-    const economy=()=>structuredClone({items:player.items,stones:player.stones,hp:player.hp,stamina:player.stamina,cd:player.cd,injuredUntil:player.injuredUntil});
+    const economy=()=>structuredClone({items:player.items,stones:player.stones,hp:player.hp,stamina:player.stamina,cd:player.cd,slots:player.slots,equip:player.equip,injuredUntil:player.injuredUntil});
     const existing=economy();
     const choose=(choice,revision,token=a)=>call(story,{choice,revision},token);
     assert.equal((await choose('keep',0)).status,409);
-    assert.equal((await choose('follow',0)).json.scene,'ferry');
+    assert.equal((await call(story,null,a)).json.portrait,'BaTan');
+    const opening=(await choose('follow',0)).json;
+    assert.equal(opening.scene,'ferry');
+    assert.equal(opening.portrait,'TanMien');
+    assert.equal(opening.openingKit.id,'go-set');
+    assert.equal((await choose('borrow-robe',0)).status,409);
     assert.equal((await choose('follow',0)).status,409);
     assert.deepEqual((await call(story,null,a)).json.choices.map(c=>c.id),['rescue-keeper','fight-wolf']);
     assert.equal((await choose('read',1)).status,409);
@@ -62,10 +67,25 @@ test('Hồng Hoang branches over the authenticated Unity API and persists three 
     assert.equal(started.status,200,JSON.stringify(started.json));
     assert.equal(started.json.battle.storyEncounter,'hoi-1-wolf');
     assert.equal(started.json.battle.m.name,'U Lang');
+    assert.equal(started.json.battle.openingKit.id,'go-set');
+    assert.deepEqual(started.json.battle.skills.map(s=>s.id),['vlk-sword-rain','vlk-lay-nuong']);
+    assert.equal(started.json.battle.skills[1].locked,false);
     assert.equal(started.json.battle.battleMap.id,'vlk_hunt_map_1');
     assert.equal((await choose('fight-wolf',1)).json.battle.id,started.json.battle.id);
     assert.equal((await choose('rescue-keeper',1)).status,409);
     const fight=(a,token)=>call('/api/battle/act',{a},token);
+    const cast=(i,token)=>call('/api/battle/act',{a:'skill',i},token);
+    const shield=await cast(1,a);
+    assert.equal(shield.json.result.ok,true);
+    assert.equal(shield.json.battle.p.shield,Math.round(shield.json.battle.p.maxHp*.18));
+    const blocked=await cast(1,a);
+    assert.equal(blocked.json.result.ok,false);
+    assert.equal(blocked.json.battle.p.mp,shield.json.battle.p.mp);
+    assert.equal((await cast(2,a)).json.result.ok,false);
+    const hit=await cast(0,a);
+    assert.equal(hit.json.result.ok,true);
+    assert.ok(hit.json.result.dmg>0);
+    assert.ok(hit.json.battle.m.hp<started.json.battle.m.hp);
     assert.equal((await fight('item',a)).json.result.ok,false);
     assert.equal((await fight('attack',b)).status,409);
     assert.equal((await fight('flee',a)).json.battle.result,'fled');
@@ -73,6 +93,8 @@ test('Hồng Hoang branches over the authenticated Unity API and persists three 
     const retry=await choose('fight-wolf',1);
     assert.notEqual(retry.json.battle.id,started.json.battle.id);
     let battle=retry.json.battle;
+    assert.ok(battle.skills.every(s=>s.readyAt===0));
+    assert.equal(battle.p.shield,0);
     for(let i=0;i<40&&!battle.over;i++){
         now+=350;
         battle=(await fight('attack',a)).json.battle;
@@ -102,8 +124,15 @@ test('Hồng Hoang branches over the authenticated Unity API and persists three 
 
     const c=await register('nho_muoi');
     assert.equal((await character('Nhỏ Muối',c)).status,200);
-    await choose('follow',0,c);
+    const robe=(await choose('borrow-robe',0,c)).json;
+    assert.equal(robe.openingKit.id,'van-ti');
+    assert.match(robe.openingKit.gear,/\+4 thủ/);
     let other=(await choose('fight-wolf',1,c)).json.battle;
+    assert.deepEqual(other.skills.map(s=>s.id),['vlk-bamboo-sweep','vlk-lay-nuong']);
+    const sweep=await cast(0,c);
+    assert.equal(sweep.json.result.ok,true);
+    assert.ok(sweep.json.result.dmg>0);
+    other=sweep.json.battle;
     for(let i=0;i<40&&!other.over;i++){
         now+=350;
         other=(await fight('attack',c)).json.battle;
@@ -129,6 +158,8 @@ test('Hồng Hoang branches over the authenticated Unity API and persists three 
         assert.equal(started.json.battle.storyEncounter,'hoi-2-bird');
         assert.equal(started.json.battle.battleMap.id,'vlk_hunt_map_7');
         assert.equal(started.json.battle.m.name,'Xích Vũ Điểu');
+        assert.equal(started.json.battle.openingKit,undefined);
+        assert.ok(started.json.battle.skills.every(skill=>!skill.id?.startsWith('vlk-')));
         return started.json.battle;
     };
     const doWin=async(token,battle)=>{
@@ -339,6 +370,7 @@ test('Hồng Hoang branches over the authenticated Unity API and persists three 
         const pearls=await storyWin(token,docket,'fight-ink-drake','read-shoal','hoi-7-ink',shield,delay);
         assert.equal(pearls.scene,'black-tide-pearls');
         const vow=(await choose('meet-ferryman',pearls.revision,token)).json;
+        assert.equal(vow.portrait,'DuHoai');
         const brother=(await choose('ask-about-brother',vow.revision,token)).json;
         const gate=(await choose(duChoice,brother.revision,token)).json;
         assert.equal(gate.chapter,'hoi-9');

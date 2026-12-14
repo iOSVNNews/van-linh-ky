@@ -1535,6 +1535,15 @@ namespace IOSVN.TuTien.Core
                 new Vector2(.07f,.76f), new Vector2(.93f,.87f), panel);
             var actor = Label("", 20, Gold, TextAnchor.MiddleLeft,
                 new Vector2(.07f,.69f),new Vector2(.93f,.76f),panel);
+            var portraitSlot = Anchored("StoryPortraitSlot", panel,
+                new Vector2(.07f,.25f),new Vector2(.29f,.67f),Vector2.zero,Vector2.zero);
+            var portraitRect = Anchored("StoryPortrait", portraitSlot,
+                Vector2.zero,Vector2.one,Vector2.zero,Vector2.zero);
+            var portrait = portraitRect.gameObject.AddComponent<RawImage>();
+            portrait.raycastTarget = false;
+            var portraitAspect = portraitRect.gameObject.AddComponent<AspectRatioFitter>();
+            portraitAspect.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+            portraitSlot.gameObject.SetActive(false);
             var readingArea = Anchored("StoryReading", panel,
                 new Vector2(.07f,.25f),new Vector2(.93f,.67f),Vector2.zero,Vector2.zero);
             readingArea.gameObject.AddComponent<Image>().color = Color.clear;
@@ -1566,6 +1575,7 @@ namespace IOSVN.TuTien.Core
                     sceneTitle.text="Chưa mở được sổ truyện";
                     body.text="";
                     actor.text="";
+                    portraitSlot.gameObject.SetActive(false);
                     responseText.text=string.IsNullOrWhiteSpace(error)?"Kiểm tra kết nối và thử lại.":error;
                     choices.Add(Button("Thử lại",new Vector2(.07f,.06f),new Vector2(.46f,.16f),Panel,
                         () => { close(); OpenVanLinhStory(); },panel));
@@ -1573,7 +1583,21 @@ namespace IOSVN.TuTien.Core
                 }
                 sceneTitle.text=result["title"].Str("Sổ truyện");
                 actor.text=result["speaker"].Str();
+                var portraitId=result["portrait"].Str();
+                var art=(portraitId=="TanMien"||portraitId=="BaTan"||portraitId=="DuHoai")
+                    ? Resources.Load<Texture2D>("VLKStory/"+portraitId) : null;
+                portrait.texture=art;
+                portraitSlot.gameObject.SetActive(art!=null);
+                if (art!=null) portraitAspect.aspectRatio=(float)art.width/art.height;
+                readingArea.anchorMin=new Vector2(art != null ? .32f : .07f,.25f);
                 body.text=result["text"].Str();
+                var kit=result["openingKit"];
+                if (kit.IsObject)
+                {
+                    var moves = new List<string>();
+                    foreach(var move in kit["skills"].Items) moves.Add(move.Str());
+                    body.text += "\n\n" + kit["gear"].Str() + "\nChiêu mượn: " + string.Join(" · ",moves) + "\nChỉ dùng trong trận U Lang.";
+                }
                 LayoutRebuilder.ForceRebuildLayoutImmediate(body.rectTransform);
                 readingScroll.StopMovement();
                 readingScroll.verticalNormalizedPosition=1f;

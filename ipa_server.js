@@ -384,11 +384,11 @@ function createIpaServer({ port = Number(process.env.IPA_PORT || 8788), host = p
                 const battle = game.battle(id);
                 return battle?.storyEncounter===key&&battle.result==='win';
             },
-            start: (id,key,prep,onWin) => {
+            start: (id,key,prep,onWin,starter) => {
                 const battle = game.startStoryEncounter(id,key,prep,() => {
                     try { onWin(); }
                     catch (err) { logger.error('[VLK story] Could not save encounter result:', err.message); throw err; }
-                });
+                },starter);
                 return withBattleMap(battle.view(game.now(),id), battle, id, 'pve_small_monster');
             },
         }));

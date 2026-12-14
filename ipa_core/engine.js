@@ -28,6 +28,7 @@ const STORY_ENCOUNTERS = new Map([
 
 const crypto = require('crypto');
 const C = require('./catalog');
+const {starterKit,starterView}=require('./vlk_starter');
 const MAX_BOSS_HP = 100_000_000;
 const CREATION_TALENT_BONUSES = Object.freeze({
     dao_the: { hp: 1.08 },
@@ -1474,10 +1475,10 @@ class Battle {
         for (const key of ['atkReadyAt', 'dodgeReadyAt']) {
             if ((p[key] || 0) > now) p[key] += durationMs;
         }
-        const player = this.game.player(p.userId);
-        if (player?.cd) {
-            for (const key of Object.keys(player.cd)) {
-                if (player.cd[key] > now) player.cd[key] += durationMs;
+        const cds=this.storyEncounter?p.storyCooldowns:this.game.player(p.userId)?.cd;
+        if (cds) {
+            for (const key of Object.keys(cds)) {
+                if (cds[key] > now) cds[key] += durationMs;
             }
         }
     }
@@ -1823,10 +1824,11 @@ class Battle {
         }
         if (a === 'skill') {
             const index = Number(action.i);
-            const skillId = player?.slots[index];
-            const skill = C.SKILL_BY_ID.get(skillId);
+            if (!Number.isInteger(index)||index<0) return { ok: false, msg: 'Ô trống.' };
+            const skill = this.openingKit ? this.openingKit.skills[index] : C.SKILL_BY_ID.get(player?.slots[index]);
             if (!skill) return { ok: false, msg: 'Ô trống.' };
-            if (!this.game.slotUnlocked(p.realmIndex, index)) return { ok: false, msg: 'Ô kỹ năng chưa mở.' };
+            const skillId = skill.id;
+            if (!this.openingKit&&!this.game.slotUnlocked(p.realmIndex, index)) return { ok: false, msg: 'Ô kỹ năng chưa mở.' };
             if (skill.realm > p.realmIndex) return { ok: false, msg: `Cần cảnh giới ${this.game.realmName(skill.realm)}.` };
             const reqMa = requiredMaForSkill(skill);
             if (reqMa && (player?.maScore || 0) < reqMa) return { ok: false, msg: `${skill.name} yêu cầu Ma Tính tối thiểu ${reqMa} (hiện có ${player?.maScore || 0}).` };
@@ -2007,7 +2009,14 @@ class Battle {
                 this.applyElementEffect(p, now, false, false);
                 return skill.bind || skill.kind === 'bind' ? 'Trói' : 'Choáng';
             }
-            case 'shield': { const t = this.supportTarget(p); const v = Math.round(t.maxHp * skill.shield); t.shield += v; this.say(`${who}${skill.name}: khiên ${v}${t !== p ? ` cho ${t.name}` : ''}.`, now); return `Khiên ${v}`; }
+            case 'shield': {
+                const t = this.supportTarget(p);
+                const gain = Math.round(t.maxHp * skill.shield);
+                const v = skill.maxShield ? Math.max(0,Math.min(gain,Math.round(t.maxHp*skill.maxShield)-t.shield)) : gain;
+                t.shield += v;
+                this.say(`${who}${skill.name}: khiên ${v}${t !== p ? ` cho ${t.name}` : ''}.`, now);
+                return `Khiên ${v}`;
+            }
             case 'heal': { const t = this.supportTarget(p); const v = Math.round(t.maxHp * skill.heal); t.hp = Math.min(t.maxHp, t.hp + v); this.say(`${who}${skill.name}: +${v}${t !== p ? ` cho ${t.name}` : ''}.`, now); return `+${v}`; }
             case 'mana': { const v = Math.round(p.maxMp * skill.mana); p.mp = Math.min(p.maxMp, p.mp + v); this.say(`${who}${skill.name}: +${v} linh lực.`, now); return `+${v} LL`; }
             case 'dot': {
@@ -2103,6 +2112,7 @@ class Battle {
         return {
             id: this.id, now, over: this.over, result: this.over ? p.final : null, summary: p.summary,
             ...(this.storyEncounter ? { storyEncounter: this.storyEncounter } : {}),
+            ...(this.openingKit ? { openingKit: starterView(this.openingKit) } : {}),
             worldBossDaily: this.worldMonsterUid && this.monsterDef.worldBoss
                 ? this.game.getWorldBossDaily(this.game.player(p.userId), now)
                 : null,
@@ -2122,7 +2132,10 @@ class Battle {
                 skills: this.monsterDef.isNpc ? [] : monsterSkillKit(this.monsterDef).map(sk => ({ i: sk.i, name: sk.name, fx: sk.fx, v: sk.v, big: sk.big })),
                 move: m.lastMove || null,
             },
-            skills: player ? player.slots.map((id, i) => {
+            skills: this.openingKit ? this.openingKit.skills.map((s,i)=>({
+                i,id:s.id,name:s.name,icon:s.icon,element:s.element,kind:s.kind,rarity:s.rarity,
+                readyAt:p.storyCooldowns[s.id]||0,mp:s.mp,locked:false,
+            })) : player ? player.slots.map((id, i) => {
                 const s = C.SKILL_BY_ID.get(id);
                 const locked = !this.game.slotUnlocked(p.realmIndex, i) || Boolean(s && s.realm > p.realmIndex);
                 return s ? { i, id, name: s.name, icon: s.icon || '✨', kind: s.kind, rarity: s.rarity, readyAt: (this.storyEncounter ? p.storyCooldowns : player.cd)[id] || 0, mp: s.mp, escape: s.kind === 'escape', big: Boolean(s.big), locked } : { i, id: null, locked };
@@ -4050,7 +4063,7 @@ class Game {
         return battle;
     }
 
-    startStoryEncounter(userId, encounter, prep, onWin) {
+    startStoryEncounter(userId, encounter, prep, onWin, starter) {
         const spec = STORY_ENCOUNTERS.get(encounter);
         if (!spec) fail('Không có trận truyện này.');
         const p = this.requirePlayer(userId);
@@ -4070,6 +4083,16 @@ class Game {
         if (perks.delay) battle.m.nextAttackAt += perks.delay;
         battle.onStoryWin = onWin;
         battle.p.storyCooldowns = {};
+        if(encounter==='hoi-1-wolf'){
+            battle.openingKit=starterKit(starter);
+            if(battle.openingKit){
+                battle.p.atk+=battle.openingKit.atk;
+                battle.p.def+=battle.openingKit.def;
+                // Guarantee one use of each teaching skill, regardless of lineage.
+                battle.p.maxMp=Math.max(battle.p.maxMp,18);
+                battle.p.mp=battle.p.maxMp;
+            }
+        }
         // This is a private encounter, not a town hunt; it does not use open-world slots.
         battle.p.hp = battle.p.maxHp;
         this.battles.set(key,battle);
