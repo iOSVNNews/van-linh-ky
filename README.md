@@ -4,6 +4,8 @@ Dự án game tu tiên Việt cho iPhone, tiếp tục từ nền Unity của Tu
 
 Trạng thái: đang phát triển. Chưa có IPA Vạn Linh Ký phát hành từ repo này. Khi đủ điều kiện phát hành, tìm `VanLinhKy-unsigned.ipa` hoặc `VanLinhKy-signed.ipa` trong Releases. Bản chưa ký cần ký bằng chứng chỉ cá nhân trước khi cài; các IPA Tu Tiên Giới cũ được giữ nguyên.
 
+Khi quy trình này vào nhánh `main`, GitHub Actions sẽ tự build từ mã Unity mới và lưu IPA thử trong Actions. Chỉ đặt biến repository `VLK_RELEASE_READY=true` sau khi đạt tiêu chí phát hành; khi đó các bản build thành công trên `main` tự tạo Release mới. Không ghi đè tag hoặc IPA ban đầu.
+
 Ý tưởng & điều phối: iOSVN. Phát triển, biên kịch và minh họa: dot (OpenAI). © iOSVN.
 
 ---

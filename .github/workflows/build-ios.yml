@@ -40,10 +40,10 @@ on:
         type: boolean
         default: false
       use_prebuilt_xcode:
-        description: 'Use a cached Unity Xcode export (does not need a Unity CI license)'
+        description: 'For manual QA only: use an Xcode export from this exact commit'
         required: false
         type: boolean
-        default: true
+        default: false
       xcode_export_tag:
         description: 'Fallback release tag containing ios-xcode-export.zip'
         required: false
@@ -101,14 +101,14 @@ jobs:
       - uses: actions/checkout@v4
 
       - uses: actions/cache@v4
-        if: ${{ inputs.use_prebuilt_xcode != true && github.event_name != 'push' }}
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.use_prebuilt_xcode != true }}
         with:
           path: unity_project/Library
           key: unity-library-macos-${{ hashFiles('unity_project/ProjectSettings/ProjectVersion.txt', 'unity_project/Packages/manifest.json') }}
           restore-keys: unity-library-macos-
 
       - name: Download existing Unity Xcode export
-        if: ${{ (inputs.use_prebuilt_xcode == true || github.event_name == 'push') && (inputs.xcode_export_run_id == '' || inputs.xcode_export_run_id == null) }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.use_prebuilt_xcode == true && (inputs.xcode_export_run_id == '' || inputs.xcode_export_run_id == null) }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -137,7 +137,7 @@ jobs:
           fi
 
       - name: Download Unity Xcode export from Actions artifact
-        if: ${{ (inputs.use_prebuilt_xcode == true || github.event_name == 'push') && inputs.xcode_export_run_id != '' && inputs.xcode_export_run_id != null }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.use_prebuilt_xcode == true && inputs.xcode_export_run_id != '' && inputs.xcode_export_run_id != null }}
         uses: actions/download-artifact@v4
         with:
           name: TuTienGioi-ios-xcode-export
@@ -146,7 +146,7 @@ jobs:
           path: ${{ runner.temp }}/xcode-export
 
       - name: Validate and extract Unity Xcode export
-        if: ${{ inputs.use_prebuilt_xcode == true || github.event_name == 'push' }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.use_prebuilt_xcode == true }}
         shell: bash
         run: |
           set -euo pipefail
@@ -162,7 +162,7 @@ jobs:
           fi
 
       - name: Keep Xcode export available for future IPA builds
-        if: ${{ inputs.use_prebuilt_xcode == true || github.event_name == 'push' }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.use_prebuilt_xcode == true }}
         uses: actions/upload-artifact@v4
         with:
           name: TuTienGioi-ios-xcode-export
@@ -171,7 +171,7 @@ jobs:
           retention-days: 90
 
       - uses: game-ci/unity-builder@v5.0.0
-        if: ${{ inputs.use_prebuilt_xcode != true && github.event_name != 'push' }}
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.use_prebuilt_xcode != true }}
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
@@ -181,7 +181,7 @@ jobs:
           targetPlatform: iOS
           unityVersion: auto
           buildsPath: build
-          buildName: TuTienGioi
+          buildName: VanLinhKy
           buildMethod: IOSVN.TuTien.Editor.IOSBuild.Build
           customParameters: -iosBundleId ${{ vars.IOS_BUNDLE_ID || 'com.iosvn.tutiengioi' }} -ipaServerUrl ${{ vars.IPA_SERVER_URL || '' }} -assetCdnUrl ${{ vars.ASSET_CDN_URL || '' }} -iosBuildPath ../build/iOS -iosSourceRevision ${{ github.sha }}
 
@@ -416,7 +416,9 @@ jobs:
             exit 1
           fi
           (cd "$RUNNER_TEMP/unsigned-ipa" && /usr/bin/zip -qry "$RUNNER_TEMP/VanLinhKy-unsigned.ipa" Payload)
-          /usr/bin/unzip -tq "$RUNNER_TEMP/VanLinhKy-unsigned.ipa"
+          IPA="$RUNNER_TEMP/VanLinhKy-unsigned.ipa"
+          /usr/bin/unzip -tq "$IPA"
+          printf '### Vạn Linh Ký IPA\n- File: VanLinhKy-unsigned.ipa\n- Bytes: %s\n- Commit: %s\n' "$(stat -f %z "$IPA")" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         if: ${{ !inputs.use_prebuilt_xcode && github.event_name != 'push' }}
@@ -435,7 +437,7 @@ jobs:
           retention-days: 14
 
       - name: Create release and upload unsigned IPA
-        if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.export_ipa && inputs.publish_release }}
+        if: ${{ github.ref == 'refs/heads/main' && vars.VLK_RELEASE_READY == 'true' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.export_ipa && inputs.publish_release)) }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -462,7 +464,7 @@ jobs:
           retention-days: 14
 
       - name: Create release and upload signed IPA
-        if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.export_signed_ipa && inputs.publish_signed_release }}
+        if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.VLK_RELEASE_READY == 'true' && inputs.export_signed_ipa && inputs.publish_signed_release }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
