@@ -1,0 +1,181 @@
+{
+  "schema": 1,
+  "paths": {
+    "wood": {
+      "name": "Mộc",
+      "bonus": "Hồi thêm 4 sinh lực khi phòng thủ"
+    },
+    "fire": {
+      "name": "Hỏa",
+      "bonus": "Kiếm quyết gây thêm 3 sát thương"
+    },
+    "water": {
+      "name": "Thủy",
+      "bonus": "Tĩnh tâm nhận thêm 3 linh khí"
+    }
+  },
+  "realms": [
+    "Luyện Khí",
+    "Trúc Cơ",
+    "Kim Đan",
+    "Nguyên Anh"
+  ],
+  "qiLimits": [
+    30,
+    70,
+    130
+  ],
+  "jadeLimits": [
+    5,
+    12,
+    20
+  ],
+  "lands": [
+    {
+      "id": "forest",
+      "name": "Tịch Lâm",
+      "enemy": "U Lang",
+      "hp": 29,
+      "power": 6,
+      "qi": 12,
+      "jade": 8,
+      "gate": 0,
+      "mark": "01",
+      "brief": "Rừng tùng mất dấu mặt trời. Một tiếng tru vọng từ khe đá."
+    },
+    {
+      "id": "pass",
+      "name": "Xích Vân Quan",
+      "enemy": "Xích Vũ Điểu",
+      "hp": 51,
+      "power": 10,
+      "qi": 22,
+      "jade": 15,
+      "gate": 1,
+      "mark": "02",
+      "brief": "Mây đỏ lùa qua đèo cao, để lại tàn lửa trên cổ đạo."
+    },
+    {
+      "id": "abyss",
+      "name": "Uyên Kính Hồ",
+      "enemy": "Huyền Giáp",
+      "hp": 72,
+      "power": 14,
+      "qi": 32,
+      "jade": 24,
+      "gate": 2,
+      "mark": "03",
+      "brief": "Đáy hồ soi bóng sao giữa ban ngày. Có thứ gì đang thức dậy."
+    }
+  ],
+  "slots": {
+    "weapon": "Vũ khí",
+    "robe": "Pháp y",
+    "relic": "Pháp bảo",
+    "boots": "Linh hài"
+  },
+  "items": {
+    "blade": {
+      "name": "Kiếm Gỗ Sét",
+      "slot": "weapon",
+      "desc": "+0 công",
+      "cost": 0
+    },
+    "talon": {
+      "name": "Kiếm Lam Nha",
+      "slot": "weapon",
+      "desc": "+4 công",
+      "cost": 14,
+      "atk": 4
+    },
+    "robe": {
+      "name": "Áo Vân Ti",
+      "slot": "robe",
+      "desc": "Giảm 2 sát thương",
+      "cost": 9,
+      "def": 2
+    },
+    "bead": {
+      "name": "Hạt Vọng Âm",
+      "slot": "relic",
+      "desc": "+2 linh khí khi tĩnh tâm",
+      "cost": 13,
+      "bonus": 2
+    },
+    "boots": {
+      "name": "Hài Bước Mây",
+      "slot": "boots",
+      "desc": "+2 hồi phục khi phòng thủ",
+      "cost": 12,
+      "heal": 2
+    },
+    "crimson": {
+      "name": "Xích Vũ Kiếm",
+      "slot": "weapon",
+      "desc": "+8 công · rơi ở Xích Vân Quan",
+      "atk": 8
+    },
+    "jade": {
+      "name": "Huyền Ngọc Ấn",
+      "slot": "relic",
+      "desc": "+5 linh khí khi tĩnh tâm · rơi ở Uyên Kính Hồ",
+      "bonus": 5
+    }
+  },
+  "quests": [
+    {
+      "id": "breath",
+      "name": "Hơi thở đầu tiên",
+      "text": "Tĩnh tâm ở Thanh Vân Cốc 3 lần.",
+      "metric": "meditations",
+      "target": 3,
+      "jade": 4,
+      "qi": 3
+    },
+    {
+      "id": "beast",
+      "name": "Tiếng tru trong Tịch Lâm",
+      "text": "Đánh bại một linh thú trong bí cảnh.",
+      "metric": "wins",
+      "target": 1,
+      "jade": 5,
+      "qi": 6
+    },
+    {
+      "id": "seal",
+      "name": "Thẻ gỗ dưới rễ tùng",
+      "text": "Hạ U Lang, rồi quyết định số phận của chiếc thẻ.",
+      "metric": "oath",
+      "target": 1,
+      "jade": 2,
+      "qi": 2
+    },
+    {
+      "id": "insight",
+      "name": "Bước qua phàm môn",
+      "text": "Đột phá lên Trúc Cơ.",
+      "metric": "realm",
+      "target": 1,
+      "jade": 8,
+      "qi": 10
+    },
+    {
+      "id": "redpass",
+      "name": "Mây đỏ trên cổ đạo",
+      "text": "Đánh bại Xích Vũ Điểu ở Xích Vân Quan.",
+      "metric": "clear:pass",
+      "target": 1,
+      "jade": 10,
+      "qi": 20
+    },
+    {
+      "id": "mirror-page",
+      "name": "Trang đầu dưới đáy hồ",
+      "text": "Đánh bại Huyền Giáp tại Uyên Kính Hồ.",
+      "metric": "clear:abyss",
+      "target": 1,
+      "jade": 15,
+      "qi": 22
+    }
+  ]
+}

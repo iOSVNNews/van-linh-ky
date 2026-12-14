@@ -15,6 +15,7 @@ const { EmailAuthStore } = require('./email_auth_store');
 const { createGmailMailer } = require('./gmail_mailer');
 const { createAccountOAuth } = require('./account_oauth');
 const { createGameplayRoutes } = require('./ipa_routes');
+const { openVanLinhCatalog } = require('./ipa_core/vlk_catalog');
 
 const ROOT = __dirname;
 const DATA_DIR = path.resolve(process.env.IPA_DATA_DIR || path.join(ROOT, 'server_data'));
@@ -103,7 +104,9 @@ function createRealmProgress(store) {
 }
 
 function createIpaServer({ port = Number(process.env.IPA_PORT || 8788), host = process.env.IPA_HOST || '127.0.0.1', logger = console,
-    dataDir = DATA_DIR, mailer = null, oauthEnv = process.env } = {}) {
+    dataDir = DATA_DIR, mailer = null, oauthEnv = process.env,
+    vlkCatalogFile = process.env.IPA_VLK_CATALOG_FILE } = {}) {
+    const readVanLinhCatalog = openVanLinhCatalog(vlkCatalogFile);
     fs.mkdirSync(dataDir, { recursive: true });
     const store = new GameStore(path.join(dataDir, 'ipa_game_data.json'));
     const auth = new EmailAuthStore(path.join(dataDir, 'ipa_auth_data.json'));
@@ -366,6 +369,10 @@ function createIpaServer({ port = Number(process.env.IPA_PORT || 8788), host = p
     const server = http.createServer(async (req, res) => {
         const url = new URL(req.url, 'http://local');
         if (req.method === 'GET' && url.pathname === '/health') return send(res, 200, { ok: true, service: 'iosvn-ipa-game-server' });
+        if (req.method === 'GET' && url.pathname === '/api/v1/van-linh-ky/catalog' && readVanLinhCatalog) {
+            try { return send(res, 200, readVanLinhCatalog()); }
+            catch (_) { return send(res, 503, { ok: false, error: 'Danh mục Vạn Linh Ký tạm thời không sẵn sàng.' }); }
+        }
         if (!url.pathname.startsWith('/api/')) return send(res, 404, { error: 'Không tìm thấy API.' });
         try {
             const body = req.method === 'POST' ? await readBody(req) : {};
