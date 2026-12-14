@@ -7,11 +7,11 @@ Mỗi châu có một mã tranh bãi săn PvE riêng; một châu có nhiều b�
 | Châu hiện tại | Tranh bãi săn gốc (đã có hoặc dự kiến) |
 |---|---|
 | Thanh Châu | Rừng Tịch Lâm, am gạch giữa đồi tùng · đã có |
-| U Châu | Bãi bồi mờ sương, bến đò thấp bên bờ lau |
+| U Châu | Bãi bồi mờ sương, bến đò thấp bên bờ lau · đã có |
 | Vân Châu | Ruộng bậc thang Vân Sơn lúc bình minh · đã có |
 | Hải Châu | Bến gỗ ven núi đá vôi · đã có |
 | Lôi Châu | Bãi cỏ đổ rạp sau giông, chân trời chớp xa |
-| Viêm Châu | Tro nâu bên rừng gỗ cháy và đá bazan đen |
+| Viêm Châu | Gò Sắt, lò than và nền đá bazan đen · đã có |
 | Cương Châu | Đèo đá son Xích Vân · đã có |
 | Man Châu | Bãi rừng ẩm, lớp dương xỉ và rễ cây nổi ở rìa |
 | Cửu Thiên Tiên Giới | Đài đá Thiên Vân trên biển mây · đã có |
@@ -27,3 +27,5 @@ Mỗi châu có một mã tranh bãi săn PvE riêng; một châu có nhiều b�
 | Sáng Thế Thần Quốc | Bình nguyên đỏ nhạt, tường đất và mái ngói nhìn từ xa |
 
 Ưu tiên tạo độ khác nhau bằng địa hình kể chuyện, đường chân trời, vật liệu và màu, không chỉ đổi tông. Khi thêm nền Unity, đặt ảnh gốc và metadata ở `Assets/Resources/BattleMaps/VLK-PvE-map-NN.png`. Ba nền gốc đầu tiên giữ đường dẫn đã dùng trước đó. Cơ chế tải gói tranh ngoài IPA chưa triển khai; đợt đầu chỉ đưa tranh đang dùng vào nhánh làm việc.
+
+U Châu dùng tranh bến lau trong trận Giao Đá. Viêm Châu dùng tranh lò Gò Sắt trong trận Hầu Than. Hai ảnh 1672 × 941 dùng đúng mã vùng PvE đã có; không đổi bản đồ hành tẩu, va chạm hay tải PvP. Chưa kiểm khi chạy Unity trên iPhone.

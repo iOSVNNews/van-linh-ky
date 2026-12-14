@@ -57,3 +57,28 @@ test('a live synthetic PvE world fight retains its regional scene on later polls
     const second=await call('/api/battle/current',null,token);
     assert.deepEqual(second.value.battle.battleMap,first.value.battle.battleMap);
 });
+
+test('U Châu and Viêm Châu have separate full-width art assets for their existing PvE slots',()=>{
+    const fs=require('node:fs'),path=require('node:path');
+    const root=path.resolve(__dirname,'../unity_project/Assets/Resources/BattleMaps');
+    const sig=Buffer.from([137,80,78,71,13,10,26,10]);
+    const hashes=new Set();
+    const guids=new Set();
+    for(const province of [2,6]){
+        const slot=regionalBattleMap('map_'+province,'pve_small_monster');
+        const asset=path.join(root,'VLK-PvE-map-'+String(province).padStart(2,'0')+'.png');
+        const png=fs.readFileSync(asset);
+        assert.deepEqual(png.subarray(0,8),sig);
+        assert.equal(png.toString('ascii',12,16),'IHDR');
+        assert.equal(png.readUInt32BE(16),1672);
+        assert.equal(png.readUInt32BE(20),941);
+        assert.ok(png.length < 2_500_000);
+        assert.equal(slot.id,'vlk_hunt_map_'+province);
+        const guid=/^guid: ([0-9a-f]{32})$/m.exec(fs.readFileSync(asset+'.meta','utf8'))?.[1];
+        assert.ok(guid);
+        guids.add(guid);
+        hashes.add(require('node:crypto').createHash('sha256').update(png).digest('hex'));
+    }
+    assert.equal(guids.size,2);
+    assert.equal(hashes.size,2);
+});
