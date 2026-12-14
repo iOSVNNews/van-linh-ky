@@ -57,7 +57,7 @@ const hongHoang = {
     },
     flood:{
         speaker:'Bà Tần',title:'Đêm nước xô qua núi',
-        text:'Bà Tần gọi tên con trước khi bạn đọc hết nét cuối. Mảnh xương nứt. Bãi đò rùng mình, nước quật đổ lều canh. Dư Hoài đã vượt sang bờ kia; ông hét rằng hai mẹ con đánh thức rồng để hại cả làng. Bà Tần nắm tay con kéo lên lối núi. Lần này bà nhất quyết không buông.',
+        text:'Bà Tần gọi tên con trước khi bạn đọc hết nét cuối. Mảnh xương nứt. Tần Miên nhặt lấy phần mang dấu son. Bãi đò rùng mình, nước quật đổ lều canh. Dư Hoài đã vượt sang bờ kia; ông hét rằng hai mẹ con đánh thức rồng để hại cả làng. Bà Tần nắm tay con kéo lên lối núi. Lần này bà nhất quyết không buông.',
         actions:[{id:'climb',label:'Lên đèo trước toán săn',to:'pursuit',route:'pursuit'}]
     },
     'salt-path':{
@@ -93,12 +93,43 @@ const hongHoang = {
     },
     'flood-bank':{
         chapter:'hoi-3',speaker:'Mận',title:'Sông dâng ngang cửa · Bến làng',
-        text:'Mận đã kéo hai thuyền lên trước cửa đình nhờ bản sao đến kịp. Nhưng người giao lệnh nhận ra dấu sáp bị lộ. Ông cắt qua bờ đối diện, đem theo chiếc chìa cống.',
-        actions:[]
+        text:'Mận đã kéo hai thuyền lên trước cửa đình nhờ bản sao đến kịp. Tần Miên nhúng một nhánh củi xuống nước: nó văng về giữa dòng, không trôi xuôi. Cô chỉ lên gò tre có đường cọc đi sát mép. Bên kia sông, kẻ giao lệnh đang tìm lối trốn.',
+        actions:[{id:'mark-bamboo',label:'Đánh dấu lối gò tre',to:'flood-escort'}]
+    },
+    'flood-escort':{
+        chapter:'hoi-3',speaker:'Tần Miên',title:'Chuyến đò thứ hai',
+        text:'Tần Miên đứng ở cọc cuối, đón từng người. Mận nhất quyết đợi ông cụ nhà cạnh kho. Bạn phải ghì dây cho chuyến đò quay lại; bên kia, kẻ giao lệnh đã dắt ngựa lên dốc. Bạn không thể cùng lúc giữ dây và đuổi hắn.',
+        actions:[{id:'hold-mooring',label:'Giữ dây đưa chuyến cuối qua',to:'flood-found',floodCost:'courier-escaped',floodProof:'bank-stake'}]
+    },
+    'flood-found':{
+        chapter:'hoi-3',speaker:'Mận',title:'Cọc trắng ở mép bờ',
+        text:'Chuyến cuối lên bờ đủ người. Khi Mận thu dây, một cọc xương bật lên từ bùn, có vết gọt còn mới. Bên kia, kẻ giao lệnh đã đi mất. Tần Miên lau bùn ở đầu cọc rồi đưa nó cho bạn.',
+        actions:[{id:'count-notches',label:'Đếm vết khắc trên cọc',to:'flood-accuse'}]
     },
     'flood-gate':{
         chapter:'hoi-3',speaker:'Lẫm',title:'Sông dâng ngang cửa · Sau cống',
-        text:'Bạn nhận ra người giao lệnh nhờ sợi dây muối buộc quanh cổ tay. Hắn đưa chìa cho Lẫm qua chấn song. Bên kia bờ, dân làng vẫn để thuyền trên bãi cao. Không ai nhận được lời báo nước.',
+        text:'Tần Miên nhận ra người giao lệnh nhờ sợi dây muối buộc ở cổ tay. Hắn đưa chìa cho Lẫm qua chấn song, rồi thả thú giữ cống để chặn đường bạn. Tần Miên đi men sau kè để cắt đường lui. Bên kia bờ, lửa trong kho lúa tắt phụt dưới nước.',
+        actions:[{id:'fight-sluice',label:'Chặn thú giữ cống'},{id:'seize-bundle',label:'Chặn người giao lệnh',to:'flood-seized',floodCost:'winter-rice-lost',floodProof:'courier-stake'}]
+    },
+    'flood-seized':{
+        chapter:'hoi-3',speaker:'Tần Miên',title:'Bọc vải có buộc dây muối',
+        text:'Tần Miên bắt kịp kẻ giao lệnh ở cuối kè. Hắn bóp rơi bọc vải; bên trong là chìa dự phòng và một cọc xương đã khắc vạch. Khi hai người quay lại, kho lúa mùa đông chỉ còn thấy được sống mái.',
+        actions:[{id:'count-notches',label:'Đếm vết khắc trên cọc',to:'flood-accuse'}]
+    },
+    'flood-accuse':{
+        chapter:'hoi-3',speaker:'Lẫm',title:'Cọc thứ mười ba',
+        text:'Cọc có mười ba vết. Tờ lệnh và lời Dư Hoài chỉ nói mười hai. Lẫm bảo vết cuối là vết người thợ trượt tay. Nhưng nó sâu hơn cả mười hai vết kia, và có lớp nhựa son khô ở đáy. Cọc chứng minh có điều bị giấu, chưa chứng minh ai đã sửa khế. Dưới chân, nước đã dâng ngang then cống.',
+        actions:[{id:'divert-mill',label:'Mở nhánh lò để cứu nhà dân',to:'forge-homes',sluiceChoice:'save-homes'},
+            {id:'divert-homes',label:'Giữ đường lò, dồn nước qua xóm',to:'forge-road',sluiceChoice:'save-forge-road'}]
+    },
+    'forge-homes':{
+        chapter:'hoi-4',speaker:'Cát',title:'Lò rèn không tắt · Cầu gãy',
+        text:'Nước rút khỏi nhà dân, nhưng cuốn mất cầu lò và xe chở quặng. Bà Cát đứng ở bờ bên kia, thả sợi dây xuống. Bà chỉ xin bạn đưa sang trước một thứ: cái cọc xương.',
+        actions:[]
+    },
+    'forge-road':{
+        chapter:'hoi-4',speaker:'Cát',title:'Lò rèn không tắt · Nhà trôi',
+        text:'Đường Gò Sắt còn nguyên. Khi bạn qua cầu, Mận đang dùng than ghi tên từng nhà bị cuốn trên tấm ván cạnh lò. Bà Cát nhìn cái cọc trong tay bạn, rồi đem tấm ván lại đặt cạnh nó.',
         actions:[]
     }
 };
@@ -123,6 +154,7 @@ function storyRoutes(store,requirePlayer,encounter) {
     const battles={
         ferry:{key:'hoi-1-wolf',flag:'wolfWon',action:'fight-wolf'},
         watch:{key:'hoi-2-bird',flag:'birdWon',action:'fight-bird'},
+        'flood-gate':{key:'hoi-3-sluice',flag:'sluiceWon',action:'fight-sluice'},
     };
     function recordWin(id,key){
         const state=load({id}),battle=battles[state.scene];
@@ -144,14 +176,26 @@ function storyRoutes(store,requirePlayer,encounter) {
             !(['fight-wolf','rescue-keeper'].includes(a.id)&&state.wolfWon)&&
             !(a.id==='read'&&!state.wolfWon)&&
             !(a.id==='fight-bird'&&state.birdWon)&&
-            !(a.id==='read-order'&&!state.birdWon));
+            !(a.id==='read-order'&&!state.birdWon)&&
+            !(a.id==='fight-sluice'&&state.sluiceWon)&&
+            !(a.id==='seize-bundle'&&!state.sluiceWon));
     }
     function view(state){
         const s=scenesFor(state)[state.scene];
+        const proofText=state.scene==='flood-accuse'
+            ? (state.floodProof==='courier-stake'
+                ? ' Tần Miên kéo người giao lệnh ra khỏi bóng kè: hắn không chối được cái cọc là của mình.'
+                : ' Mận kể chính tay mình kéo cọc từ bờ lên. Lẫm bảo cô không thể biết ai đã cắm nó.')
+              +(state.evidence==='witness'
+                ? ' Người giữ mõ đối chiếu từng vạch với mười hai tiếng ông đã gõ.'
+                : ' Tần Miên áp phần xương còn dấu son vào đầu cọc: cả hai dùng cùng thứ nhựa son.')
+            : '';
         return {ok:true,chapter:s.chapter||chapter,scene:state.scene,revision:state.revision,title:s.title,speaker:s.speaker,
             ...(state.evidence?{evidence:state.evidence}:{}),...(state.route?{route:state.route}:{}),
             ...(state.prep?{preparation:state.prep}:{}),...(state.orderChoice?{orderChoice:state.orderChoice}:{}),
-            text:state.clue?s.text+'\n\nDưới lớp men rạn có nét khắc: “Dư Hoài, người khách bên kia bàn.”':state.scene==='ferry'&&state.wolfWon?s.text+(state.version===2?' U Lang đã buông mảnh xương.':' U Lang lùi vào rừng, để lộ chiếc thẻ.'):s.text,
+            ...(state.floodProof?{floodProof:state.floodProof,floodCost:state.floodCost}:{}),
+            ...(state.sluiceChoice?{sluiceChoice:state.sluiceChoice}:{}),
+            text:state.clue?s.text+'\n\nDưới lớp men rạn có nét khắc: “Dư Hoài, người khách bên kia bàn.”':state.scene==='ferry'&&state.wolfWon?s.text+(state.version===2?' U Lang đã buông mảnh xương.':' U Lang lùi vào rừng, để lộ chiếc thẻ.'):s.text+proofText,
             choices:available(state).map(({id,label})=>({id,label}))};
     }
     return {
@@ -171,7 +215,9 @@ function storyRoutes(store,requirePlayer,encounter) {
                 ...(action.evidence?{evidence:action.evidence}:{}),
                 ...(action.route?{route:action.route}:{}),
                 ...(action.prep?{prep:action.prep}:{}),
-                ...(action.orderChoice?{orderChoice:action.orderChoice}:{})};
+                ...(action.orderChoice?{orderChoice:action.orderChoice}:{}),
+                ...(action.floodProof?{floodProof:action.floodProof,floodCost:action.floodCost}:{}),
+                ...(action.sluiceChoice?{sluiceChoice:action.sluiceChoice}:{})};
             save(user.id,next);
             return view(next);
         },

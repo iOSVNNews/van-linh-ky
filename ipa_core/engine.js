@@ -2063,7 +2063,7 @@ class Battle {
             else if (result === 'timeout') p.final = p.out === 'down' ? 'lose' : (p.out || 'timeout');
             else p.final = p.out === 'escaped' ? 'escaped' : (p.out === 'fled' ? 'fled' : (result === 'fled' ? 'fled' : 'lose'));
             p.summary = this.storyEncounter ? {
-                notes:[p.final==='win'?(this.storyEncounter==='hoi-2-bird'?'Trạm đã an toàn. Trở lại sổ truyện để xem tấm lệnh.':'U Lang đã lùi. Trở lại sổ truyện để xem mảnh xương.'):'Chưa hoàn thành nhiệm vụ. Có thể thử lại từ sổ truyện.']
+                notes:[p.final==='win'?(this.storyEncounter==='hoi-3-sluice'?'Đã đánh lui thú giữ cống. Trở lại sổ truyện để chặn người giao lệnh.':this.storyEncounter==='hoi-2-bird'?'Trạm đã an toàn. Trở lại sổ truyện để xem tấm lệnh.':'U Lang đã lùi. Trở lại sổ truyện để xem mảnh xương.'):'Chưa hoàn thành nhiệm vụ. Có thể thử lại từ sổ truyện.']
             } : this.game.settleBattle(this, p, now);
         }
         if (this.storyEncounter && result==='win') {
@@ -4028,7 +4028,8 @@ class Game {
 
     startStoryEncounter(userId, encounter, prep, onWin) {
         const bird = encounter === 'hoi-2-bird';
-        if (!bird && encounter !== 'hoi-1-wolf') fail('Không có trận truyện này.');
+        const sluice = encounter === 'hoi-3-sluice';
+        if (!bird && !sluice && encounter !== 'hoi-1-wolf') fail('Không có trận truyện này.');
         const p = this.requirePlayer(userId);
         const key = String(userId);
         const active = this.activeBattle(key);
@@ -4036,11 +4037,11 @@ class Game {
         if (active || (this.pvpManualBattles?.get(key) && !this.pvpManualBattles.get(key).over))
             fail('Hãy kết thúc trận hiện tại trước.');
         if (p.activeDungeon || p.traveling) fail('Hãy rời bí cảnh hoặc chờ tới nơi trước.');
-        const template = C.MONSTER_BY_ID.get(bird ? 'kim_si_dieu' : 'ty_soi_con');
-        const hp = bird ? 210 : 120;
-        const atk = bird ? (prep === 'windbreak' ? 12 : 17) : 9;
-        const battle = new Battle(this, [p], { ...template, name:bird?'Xích Vũ Điểu':'U Lang',
-            realm:0, small:true, explicitStats:true, hp, maxHp:hp, atk, def:bird?8:3, spd:bird?12:8 }, this.now());
+        const template = C.MONSTER_BY_ID.get(sluice ? 'kim_giap_ngac' : bird ? 'kim_si_dieu' : 'ty_soi_con');
+        const hp = sluice ? 245 : bird ? 210 : 120;
+        const atk = sluice ? 16 : bird ? (prep === 'windbreak' ? 12 : 17) : 9;
+        const battle = new Battle(this, [p], { ...template, name:sluice?'Thú Giữ Cống':bird?'Xích Vũ Điểu':'U Lang',
+            realm:0, small:true, explicitStats:true, hp, maxHp:hp, atk, def:sluice?12:bird?8:3, spd:bird?12:8 }, this.now());
         battle.storyEncounter = encounter;
         if (bird && prep === 'ward') battle.p.shield = Math.round(battle.p.maxHp * .20);
         if (bird && prep === 'shadow') battle.m.nextAttackAt += 2500;

@@ -157,11 +157,41 @@ test('Hồng Hoang branches over the authenticated Unity API and persists three 
     await doWin(c,fightC);
     assert.equal((await choose('read-order',wind+1,c)).json.scene,'order');
 
+    const marked=(await choose('mark-bamboo',floodBank.revision,a)).json;
+    const escorted=(await choose('hold-mooring',marked.revision,a)).json;
+    assert.equal(escorted.floodCost,'courier-escaped');
+    const notchA=(await choose('count-notches',escorted.revision,a)).json;
+    assert.match(notchA.text,/mười ba vết/);
+    const forgeA=(await choose('divert-mill',notchA.revision,a)).json;
+    assert.equal(forgeA.chapter,'hoi-4');
+    assert.equal(forgeA.sluiceChoice,'save-homes');
+    assert.equal((await choose('divert-homes',notchA.revision,a)).status,409);
+
+    assert.equal((await choose('seize-bundle',floodGate.revision,b)).status,409);
+    const gateBattle=(await choose('fight-sluice',floodGate.revision,b)).json.battle;
+    assert.equal(gateBattle.storyEncounter,'hoi-3-sluice');
+    assert.equal(gateBattle.battleMap.id,'vlk_hunt_map_4');
+    assert.equal((await fight('flee',b)).json.battle.result,'fled');
+    assert.equal((await choose('seize-bundle',floodGate.revision,b)).status,409);
+    const retryGate=(await choose('fight-sluice',floodGate.revision,b)).json.battle;
+    assert.notEqual(retryGate.id,gateBattle.id);
+    await doWin(b,retryGate);
+    const captured=(await choose('seize-bundle',floodGate.revision+1,b)).json;
+    assert.equal(captured.floodProof,'courier-stake');
+    assert.equal(captured.floodCost,'winter-rice-lost');
+    const notchB=(await choose('count-notches',captured.revision,b)).json;
+    assert.equal(notchB.scene,notchA.scene);
+    assert.notEqual(notchB.text,notchA.text);
+    const forgeB=(await choose('divert-homes',notchB.revision,b)).json;
+    assert.equal(forgeB.chapter,'hoi-4');
+    assert.equal(forgeB.sluiceChoice,'save-forge-road');
+
     const stopped=once(app.server,'close');
     app.close();await stopped;await start();
     const signedIn=(await call('/api/auth/account/login',{identity:'vanlan',password:pw})).json.accessToken;
     const restored=(await call(story,null,signedIn)).json;
-    assert.equal(restored.scene,'flood-bank');assert.equal(restored.revision,9);assert.equal(restored.chapter,'hoi-3');
+    assert.equal(restored.scene,'forge-homes');assert.equal(restored.revision,13);assert.equal(restored.chapter,'hoi-4');
+    assert.equal(restored.floodProof,'bank-stake');assert.equal(restored.floodCost,'courier-escaped');
     assert.equal(restored.orderChoice,'warn');
     assert.equal(restored.route,'pursuit');assert.equal(restored.evidence,'bone');
 });
@@ -179,4 +209,33 @@ test('legacy Hồi I save keeps its scene, revision and original clue',()=>{
     const next=routes['POST '+key]({user:{id:'legacy'},body:{choice:'inspect-bowl',revision:3}});
     assert.equal(next.revision,4);
     assert.match(next.text,/Dư Hoài, người khách/);
+});
+
+test('six Hồi I–III histories preserve earned evidence and their costs after reloading',()=>{
+    const {storyRoutes}=require('../ipa_core/vlk_story');
+    const url='/api/v1/van-linh-ky/story';
+    const user={id:'fixture'};
+    for(const [route,evidence] of [['witness','witness'],['pursuit','bone'],['salt','bone']]){
+        for(const orderChoice of ['warn','trace']){
+            const store={data:{players:{fixture:{version:2,
+                scene:orderChoice==='warn'?'flood-bank':'flood-gate',revision:9,route,evidence,orderChoice
+            }}},flush(){}};
+            let routes=storyRoutes(store,()=>true,{hasWon:()=>orderChoice==='trace'});
+            const read=()=>routes['GET '+url]({user});
+            const move=choice=>routes['POST '+url]({user,body:{choice,revision:read().revision}});
+            if(orderChoice==='warn'){move('mark-bamboo');move('hold-mooring');}
+            else move('seize-bundle'); // Engine victory is covered by the authenticated integration test.
+            const clue=move('count-notches');
+            assert.match(clue.text,/mười ba vết/);
+            assert.match(clue.text,evidence==='witness'?/mười hai tiếng ông đã gõ/:/nhựa son/);
+            const done=move(orderChoice==='warn'?'divert-mill':'divert-homes');
+            const reloaded={data:JSON.parse(JSON.stringify(store.data)),flush(){}};
+            routes=storyRoutes(reloaded,()=>true,{});
+            assert.equal(read().route,route);
+            assert.equal(read().evidence,evidence);
+            assert.deepEqual(read(),done);
+            assert.equal(done.floodCost,orderChoice==='warn'?'courier-escaped':'winter-rice-lost');
+            assert.equal(done.chapter,'hoi-4');
+        }
+    }
 });
