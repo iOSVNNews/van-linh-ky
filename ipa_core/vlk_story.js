@@ -193,11 +193,74 @@ const hongHoang = {
     'black-tide-witness':{
         chapter:'hoi-7',speaker:'Bà Tần',title:'Triều Đen · Người dám nhớ',
         text:'Bà Tần tự bước ra trước cửa trạm. Lính không cho bà đi tiếp, nhưng cả những người đang đợi đò đều nghe bà kể chuyện dây buộc. Khi bị hỏi có nhớ tên người trên đò không, bà nói: “Không. Nhưng tôi nhớ người ra lệnh không cho cởi dây.”',
-        actions:[]
+        actions:[{id:'demand-transfer',label:'Đòi đọc lệnh chuyển bà Tần',to:'black-tide-docket',tidePrep:'gate-chain'}]
     },
     'black-tide-rubbing':{
         chapter:'hoi-7',speaker:'Tần Miên',title:'Triều Đen · Một mặt giấy ướt',
         text:'Dấu chữ đã in lên giấy, nhưng nước dâng làm tấm bia chìm mất. Bà Tần theo lối mương về trước. Tần Miên không ngăn mẹ đi, chỉ đứng nhìn đến khi mất bóng. “Họ sẽ bảo mình tự khắc câu này,” cô nói, “và lần này mẹ không ở đây để cãi.”',
+        actions:[{id:'trace-duplicate',label:'Mang bản dập đối chiếu dưới cầu',to:'black-tide-docket',tidePrep:'driftwood'}]
+    },
+    'black-tide-docket':{
+        chapter:'hoi-7',speaker:'Nguyệt',title:'Danh sách những người chưa chết',
+        text:'Một tờ điểm danh của trạm có sẵn tên mười hai gia đình mới, bên dưới là những ô để điền giờ nước rút. Nguyệt nhận ra dấu cùng loại trên lệnh đóng đèo. Chị lật mặt sau: tờ giấy đã được dùng làm mẫu nhiều lần. “Họ không sửa cái khế cũ. Họ định dùng nó lần nữa.” Ở chân cầu, lính bỏ chạy khi con Mặc Giao cuốn thuyền giữ lệnh vào giữa dòng.',
+        actions:[{id:'fight-ink-drake',label:'Giữ cầu, chặn Mặc Giao'},{id:'read-shoal',label:'Theo Nguyệt ra bãi cọc cũ',to:'black-tide-pearls'}]
+    },
+    'black-tide-pearls':{
+        chapter:'hoi-7',speaker:'Nguyệt',title:'Cọc thứ mười ba không giữ người chết',
+        text:'Mười hai cọc thấp quay đầu về phía nước. Cọc cao nhất quay về làng. Nó không ghi người hiến mạng; nó ghi người đã nhận trách nhiệm đưa dân qua sông. Khi Nguyệt luồn dây sai qua lỗ cọc, bạn sửa nút bằng một động tác không kịp nghĩ. Phần dây nát trên cọc cũ buộc đúng cách ấy. Tần Miên nhìn tay bạn: “Dư Hoài đã từng ở đầu bên kia sợi dây này.”',
+        actions:[{id:'meet-ferryman',label:'Tìm Dư Hoài ở Bến Không Đèn',to:'ferryman-vow'}]
+    },
+    'ferryman-vow':{
+        chapter:'hoi-8',speaker:'Dư Hoài',title:'Bến Không Đèn · Người ở đầu dây',
+        text:'Dư Hoài để đao ở bậc cuối rồi gọi bạn bằng một cái tên chưa ai dùng từ đầu chuyến đi. Từ trong áo, ông lấy nửa cuộn dây, cạnh nút cũng có lỗ xỏ như chiếc cọc cao. Khi nghe Nguyệt nói bạn biết nút ấy, ông mở phần cuống thẻ giữ nhà mình, nơi tên cũ chưa bị cạo. Người mất tên trên cọc đã tự đề nghị ở lại để giữ cửa nước. Người ở đầu kia đã hứa chỉ buộc đò, nhưng Dư Hoài buộc cả người cầm dây. “Ta sợ ngươi đổi ý. Ta đã chọn thay ngươi.” Ông vẫn nhớ cái nút, như bà Tần vẫn nhớ đặt bát thứ hai. Còn người đã thắt nó là ai, mãi hôm nay ông mới dám nói.',
+        actions:[{id:'ask-about-brother',label:'Hỏi về người anh ông đã giết',to:'ferryman-brother'}]
+    },
+    'ferryman-brother':{
+        chapter:'hoi-8',speaker:'Dư Hoài',title:'Người đã quay thuyền',
+        text:'Người anh kết nghĩa năm ấy không bỏ chạy. Anh cắt dây và quay thuyền lại, đưa bạn qua một nhánh cạn. Từ đó dân làng vẫn gặp bạn, nhưng không gắn được bạn với cái tên trên thẻ. Đêm ở bến đầu tiên, anh mang mảnh xương của Tần Miên đi để thử trả lại tên cho cô. Dư Hoài chém anh vì sợ nước dâng và sợ chuyện buộc dây bị lộ. “Nỗi sợ đầu không làm nỗi sợ sau thành đúng,” Tần Miên nói. Dư Hoài không đáp.',
+        actions:[{id:'take-testimony',label:'Đòi ông ký lời khai trước khi qua cửa nước',to:'first-gate',duChoice:'testimony'},
+            {id:'put-him-on-ferry',label:'Bắt ông chèo chuyến cuối cho dân',to:'first-gate',duChoice:'ferry'}]
+    },
+    'first-gate':{
+        chapter:'hoi-9',speaker:'Tần Miên',title:'Rồng Dưới Đất · Cửa nước đầu tiên',
+        text:'Núi tách ra; cái đầu rồng dưới chân làng ngẩng lên, trên sừng còn móc mười hai sợi dây mục. Tần Miên xiết dây mới lên cột, không buộc vào người. Dòng nước vẫn có thể đổi đường nếu thắng được con triều đầu. Cô nhìn bạn: “Lần này, ai bước xuống sẽ tự bước. Ai đổi ý vẫn được quay đầu.”',
+        actions:[{id:'fight-first-tide',label:'Giữ cửa nước trước Rồng Dưới Đất'},{id:'enter-gate',label:'Sang bậc đá đặt khế',to:'final-pact'}]
+    },
+    'final-pact':{
+        chapter:'hoi-9',speaker:'Tần Miên',title:'Cái giá để được gọi tên',
+        text:'Dưới chân Bia có những ổ khóa nhỏ rải thành vòng, từng ổ mang vết tay khác nhau. Cát từng bảo khóa lớn của lò được đúc sau, từ nhiều khóa nhỏ nấu lại. Khế cũ bị đổi một lần thì vẫn có thể đổi lần nữa. Trên bậc đá còn ba lối. Giữ khóa thì nước nằm yên, nhưng mười hai tên vẫn bị giữ. Mở một lần cho đủ tên thì nước trở về lòng sông cũ, nhận luôn nhà dựng trên bãi. Tách khóa thành nhiều phần thì không cần người thứ mười ba nữa, nhưng mỗi mùa nước các làng phải cùng nhau giữ một đêm, bắt đầu bằng chính đêm nay. Không chữ nào trên khế nói tất cả sẽ được tha.',
+        actions:[{id:'release-names',label:'Trả lại mười hai tên, bỏ bãi cũ',to:'ending-water',ending:'release'},
+            {id:'keep-gate',label:'Khóa cửa và cấm lập danh sách mới',to:'ending-seal',ending:'seal'},
+            {id:'share-night',label:'Chia khóa cho các làng cùng giữ',to:'ending-watch',ending:'watch'}]
+    },
+    'ending-water':{
+        chapter:'hoi-9',speaker:'Bà Tần',title:'Kết · Nước có chỗ về',
+        text:'Trước khi trở lại lòng cũ, nước đi ngang hiên nhà bà Tần. Bà đứng trên gò gọi tên Tần Miên. Những người mất tên được nhớ lại, người đã chết vẫn không trở về. Mận đặt bát cơm lên một phiến đá còn khô; từ đó nhìn xuống, chỉ thấy đầu cây duối nhô trên mặt sông. Sáng sau, đoàn người đi tìm đất để dựng nhà.',
+        actions:[{id:'read-epilogue',label:'Đọc những dòng cuối của sổ',to:'chronicle-water'}]
+    },
+    'ending-seal':{
+        chapter:'hoi-9',speaker:'Tần Miên',title:'Kết · Một bát cơm để nguội',
+        text:'Bạn giữ khóa ở cửa nước và hủy tờ danh sách mới. Người trên bờ giữ được nhà; mười hai tên trước vẫn không ai gọi về. Tần Miên ngồi ăn bên mẹ, như một người qua đường được mời cơm. Khi bà Tần hỏi cô mai có ghé không, cô nói có. Lời hứa ấy không ghi vào khế.',
+        actions:[{id:'read-epilogue',label:'Đọc những dòng cuối của sổ',to:'chronicle-seal'}]
+    },
+    'ending-watch':{
+        chapter:'hoi-9',speaker:'Mận',title:'Kết · Đêm đầu chia phiên',
+        text:'Mận trao một phần khóa cho từng làng, mỗi phần phải có hai người chịu trách nhiệm. Đêm đầu có làng cử đủ người, có làng không ai tới; cả đoàn phải đứng nước lạnh đến sáng. Tên của những người mất vẫn chỉ về từng cái một, mỗi khi một phần khóa chịu được một mùa. Trên hiên, bà Tần chưa gọi được tên con, nhưng để phần cơm cháy trong chiếc bát Tần Miên đang cầm.',
+        actions:[{id:'read-epilogue',label:'Đọc những dòng cuối của sổ',to:'chronicle-watch'}]
+    },
+    'chronicle-water':{
+        chapter:'hoi-9',speaker:'Sổ truyện',title:'Hết tuyến chính · Nước có chỗ về',
+        text:'Làng mới dựng bên triền đất đỏ. Cái bát bị mẻ được đặt giữa hai phiến đá, ở nơi trẻ con có thể uống nước khi lên gò.',
+        actions:[]
+    },
+    'chronicle-seal':{
+        chapter:'hoi-9',speaker:'Sổ truyện',title:'Hết tuyến chính · Một bát cơm để nguội',
+        text:'Trạm có hai chìa, một chìa giao cho dân giữ. Ngày giỗ, sổ mở đúng trang cũ. Dưới cột ghi tên, vẫn là những dòng trắng.',
+        actions:[]
+    },
+    'chronicle-watch':{
+        chapter:'hoi-9',speaker:'Sổ truyện',title:'Hết tuyến chính · Đêm đầu chia phiên',
+        text:'Bên bến đặt một mõ tre. Hễ nhà nào nghe một tiếng, nhà ấy đánh lại một tiếng, cho tới khi người cuối cùng biết đến lượt mình.',
         actions:[]
     }
 };
@@ -225,6 +288,8 @@ function storyRoutes(store,requirePlayer,encounter) {
         'flood-gate':{key:'hoi-3-sluice',flag:'sluiceWon',action:'fight-sluice',unlocks:'seize-bundle'},
         'forge-bell':{key:'hoi-4-ash',flag:'ashWon',action:'fight-ash',unlocks:'save-mold',prepField:'forgePrep'},
         'oath-crossing':{key:'hoi-6-drake',flag:'drakeWon',action:'fight-stone-drake',unlocks:'read-oath',prepField:'oathPrep'},
+        'black-tide-docket':{key:'hoi-7-ink',flag:'inkWon',action:'fight-ink-drake',unlocks:'read-shoal',prepField:'tidePrep'},
+        'first-gate':{key:'hoi-9-first-tide',flag:'tideWon',action:'fight-first-tide',unlocks:'enter-gate',prepField:'duChoice'},
     };
     function recordWin(id,key){
         const state=load({id}),battle=battles[state.scene];
@@ -248,6 +313,39 @@ function storyRoutes(store,requirePlayer,encounter) {
             !(a.id==='read'&&!state.wolfWon)&&
             !(a.id===battle?.action&&state[battle.flag])&&
             !(a.id===battle?.unlocks&&!state[battle.flag]));
+    }
+    function finalDetails(state){
+        switch(state.scene){
+        case 'black-tide-docket':
+            return state.oathChoice==='witness'
+                ? ' Mận đã nghe lời bà Tần và làm chứng cho bạn trên cầu. Lính giao sợi xích gác cầu cho chị trước khi rút.'
+                : ' Nguyệt đã tìm thấy bản chép riêng ghi cùng lời thề. Chị thả khúc gỗ dẫn dòng về chân cầu để giữ thuyền; bản dập không tự nói ai đã viết lời thề.';
+        case 'first-gate':
+            return state.duChoice==='testimony'
+                ? ' Lời khai có chữ ký của Dư Hoài đã giao cho người giữ bờ. Những nhà chèo đò tin lời ấy, đem dây tới giữ cột cho bạn.'
+                : ' Dư Hoài chèo chuyến cuối mà không có lính giữ mái. Ông lùa đoàn thuyền qua trước, kéo một đoạn xích để làm chậm trận nước đầu.';
+        case 'chronicle-water':
+        case 'chronicle-seal':
+        case 'chronicle-watch':
+            return '\n\n' + (state.route==='pursuit'
+                ? 'Bà Tần đã nhận lại tên con từ đêm bãi đò; điều ấy không bị khế mới lấy đi. '
+                : '')+(state.orderChoice==='warn'
+                ? 'Mận vẫn ghi tên kẻ giao lệnh bỏ trốn vào sổ đò.'
+                : 'Mạn kho lúa cũ còn vạch nước của đêm người giao lệnh bị bắt.')
+              +' '+(state.sluiceChoice==='save-homes'
+                ? 'Cầu Gò Sắt đã gãy và chưa có gỗ thay.'
+                : 'Đường lò còn đó; những gia đình mất nhà chưa về lại xóm.')
+              +' '+(state.forgeChoice==='save-hap'
+                ? 'Hạp thoát, nhưng vật chứng ở Gò Sắt đã chảy thành đồng vụn.'
+                : 'Khuôn còn nguyên dưới khóa của Cát. Hạp vẫn chờ người ở đình xét lại vụ án.')
+              +' '+(state.oathChoice==='witness'
+                ? 'Lời bà Tần được những người ở trạm nhắc lại.'
+                : 'Bản dập bia còn một góc lem nước, được Tần Miên giữ lại.')
+              +' '+(state.duChoice==='testimony'
+                ? 'Lời khai của Dư Hoài còn trong sổ, không ai xé đi.'
+                : 'Dư Hoài đã đưa dân qua chuyến cuối; ông vẫn chưa ký lời khai.');
+        default: return '';
+        }
     }
     function view(state){
         const s=scenesFor(state)[state.scene];
@@ -274,6 +372,11 @@ function storyRoutes(store,requirePlayer,encounter) {
                             ? ' Ở đình, người ta giữ cuốn sổ; bạn không thể so trực tiếp nét khắc với dòng bị cạo.'
                             : ' Bạn mở sổ cạnh bia. Dòng bị cạo và lời thề để trống cùng độ dài, nhưng không có tên nào để đối chiếu.')
                         : '';
+        const text=state.scene==='ending-seal'&&state.route==='pursuit'
+            ? 'Bạn giữ khóa ở cửa nước và hủy tờ danh sách mới. Những cái tên chưa trở về vẫn bị giữ lại. Tần Miên ngồi ăn bên mẹ, lần này không phải như một người qua đường. Bà Tần gọi tên con trước khi mời cơm; đêm ở bãi đò đã trả lại tên ấy. Hai mẹ con vẫn để một bát trống cho những người chưa được gọi.'
+            : state.scene==='ending-watch'&&state.route==='pursuit'
+                ? 'Mận trao một phần khóa cho từng làng, mỗi phần phải có hai người chịu trách nhiệm. Đêm đầu có làng cử đủ người, có làng không ai tới; cả đoàn phải đứng nước lạnh đến sáng. Tên của những người mất sẽ trở lại từng cái một, mỗi khi giữ được một mùa nước. Trên hiên, bà Tần gọi con lại, đặt cho cô phần cơm cháy rồi quay sang để thêm một bát cho nhà kế bên.'
+                : s.text;
         return {ok:true,chapter:s.chapter||chapter,scene:state.scene,revision:state.revision,title:s.title,speaker:s.speaker,
             ...(state.evidence?{evidence:state.evidence}:{}),...(state.route?{route:state.route}:{}),
             ...(state.prep?{preparation:state.prep}:{}),...(state.orderChoice?{orderChoice:state.orderChoice}:{}),
@@ -284,7 +387,11 @@ function storyRoutes(store,requirePlayer,encounter) {
             ...(state.ledgerChoice?{ledgerChoice:state.ledgerChoice}:{}),
             ...(state.oathPrep?{oathPreparation:state.oathPrep}:{}),
             ...(state.oathChoice?{oathChoice:state.oathChoice}:{}),
-            text:state.clue?s.text+'\n\nDưới lớp men rạn có nét khắc: “Dư Hoài, người khách bên kia bàn.”':state.scene==='ferry'&&state.wolfWon?s.text+(state.version===2?' U Lang đã buông mảnh xương.':' U Lang lùi vào rừng, để lộ chiếc thẻ.'):s.text+proofText,
+            ...(state.tidePrep?{tidePreparation:state.tidePrep}:{}),
+            ...(state.duChoice?{duChoice:state.duChoice}:{}),
+            ...(state.ending?{ending:state.ending}:{}),
+            ...(state.scene.startsWith('chronicle-')?{complete:true}:{}),
+            text:state.clue?text+'\n\nDưới lớp men rạn có nét khắc: “Dư Hoài, người khách bên kia bàn.”':state.scene==='ferry'&&state.wolfWon?text+(state.version===2?' U Lang đã buông mảnh xương.':' U Lang lùi vào rừng, để lộ chiếc thẻ.'):text+proofText+finalDetails(state),
             choices:available(state).map(({id,label})=>({id,label}))};
     }
     return {
@@ -311,7 +418,10 @@ function storyRoutes(store,requirePlayer,encounter) {
                 ...(action.forgeChoice?{forgeChoice:action.forgeChoice}:{}),
                 ...(action.ledgerChoice?{ledgerChoice:action.ledgerChoice}:{}),
                 ...(action.oathPrep?{oathPrep:action.oathPrep}:{}),
-                ...(action.oathChoice?{oathChoice:action.oathChoice}:{})};
+                ...(action.oathChoice?{oathChoice:action.oathChoice}:{}),
+                ...(action.tidePrep?{tidePrep:action.tidePrep}:{}),
+                ...(action.duChoice?{duChoice:action.duChoice}:{}),
+                ...(action.ending?{ending:action.ending}:{})};
             save(user.id,next);
             return view(next);
         },

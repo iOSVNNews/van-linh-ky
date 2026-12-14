@@ -18,6 +18,12 @@ const STORY_ENCOUNTERS = new Map([
     ['hoi-6-drake',{mob:'thanh_y_thuy_giao',name:'Giao Đá',hp:285,atk:18,def:14,spd:9,map:'map_2',
         won:'Giao Đá đã lặn. Về sổ truyện để đọc lời thề trên bia.',
         preparations:{'ferry-ropes':{shield:.25},'low-water':{delay:3000}}}],
+    ['hoi-7-ink',{mob:'mac_giao',name:'Mặc Giao',hp:310,atk:19,def:15,spd:9,map:'map_4',
+        won:'Mặc Giao đã rời chân cầu. Về sổ truyện để tới bãi cọc.',
+        preparations:{'gate-chain':{shield:.25},driftwood:{delay:3000}}}],
+    ['hoi-9-first-tide',{mob:'dong_linh_co_giao',name:'Rồng Dưới Đất',hp:350,atk:20,def:16,spd:9,map:'map_4',
+        won:'Đã giữ được cửa nước. Về sổ truyện để đặt khế cuối.',
+        preparations:{testimony:{shield:.30},ferry:{delay:3500}}}],
 ]);
 
 const crypto = require('crypto');

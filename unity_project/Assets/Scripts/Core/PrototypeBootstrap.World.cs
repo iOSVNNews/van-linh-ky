@@ -1535,10 +1535,23 @@ namespace IOSVN.TuTien.Core
                 new Vector2(.07f,.76f), new Vector2(.93f,.87f), panel);
             var actor = Label("", 20, Gold, TextAnchor.MiddleLeft,
                 new Vector2(.07f,.69f),new Vector2(.93f,.76f),panel);
+            var readingArea = Anchored("StoryReading", panel,
+                new Vector2(.07f,.25f),new Vector2(.93f,.67f),Vector2.zero,Vector2.zero);
+            readingArea.gameObject.AddComponent<Image>().color = Color.clear;
+            readingArea.gameObject.AddComponent<RectMask2D>();
+            var readingScroll = readingArea.gameObject.AddComponent<ScrollRect>();
+            readingScroll.horizontal = false;
+            readingScroll.movementType = ScrollRect.MovementType.Clamped;
+            readingScroll.viewport = readingArea;
+            readingScroll.scrollSensitivity = 45f;
             var body = Label("", 24, Cream, TextAnchor.UpperLeft,
-                new Vector2(.07f,.24f),new Vector2(.93f,.67f),panel);
+                new Vector2(0f,1f),new Vector2(1f,1f),readingArea);
+            body.rectTransform.pivot = new Vector2(.5f,1f);
             body.supportRichText = false;
-            body.resizeTextForBestFit = true; body.resizeTextMinSize = 18; body.resizeTextMaxSize = 24;
+            body.resizeTextForBestFit = false;
+            body.verticalOverflow = VerticalWrapMode.Overflow;
+            body.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            readingScroll.content = body.rectTransform;
             var responseText = Label("",18,Cream,TextAnchor.MiddleLeft,
                 new Vector2(.07f,.18f),new Vector2(.93f,.24f),panel);
             var choices = new List<Button>();
@@ -1551,6 +1564,8 @@ namespace IOSVN.TuTien.Core
                 if (result.IsNull)
                 {
                     sceneTitle.text="Chưa mở được sổ truyện";
+                    body.text="";
+                    actor.text="";
                     responseText.text=string.IsNullOrWhiteSpace(error)?"Kiểm tra kết nối và thử lại.":error;
                     choices.Add(Button("Thử lại",new Vector2(.07f,.06f),new Vector2(.46f,.16f),Panel,
                         () => { close(); OpenVanLinhStory(); },panel));
@@ -1559,15 +1574,20 @@ namespace IOSVN.TuTien.Core
                 sceneTitle.text=result["title"].Str("Sổ truyện");
                 actor.text=result["speaker"].Str();
                 body.text=result["text"].Str();
-                responseText.text=error ?? "";
+                LayoutRebuilder.ForceRebuildLayoutImmediate(body.rectTransform);
+                readingScroll.StopMovement();
+                readingScroll.verticalNormalizedPosition=1f;
+                responseText.text=error ?? (result["complete"].Bool() ? "Đã hoàn thành tuyến truyện chính." : "");
                 var revision=result["revision"].Int();
-                var row=0;
-                foreach (var option in result["choices"].Items)
+                var options = new List<J>();
+                foreach(var option in result["choices"].Items) options.Add(option);
+                var slotWidth = .86f / Mathf.Max(1,options.Count);
+                for (var col=0; col<options.Count; col++)
                 {
-                    if (row>=2) break;
+                    var option=options[col];
                     var choice=option["id"].Str();
-                    var x=row++ == 0 ? .07f : .51f;
-                    choices.Add(Button(option["label"].Str(),new Vector2(x,.06f),new Vector2(x+.42f,.16f),Gold,
+                    var x=.07f + col*slotWidth;
+                    choices.Add(Button(option["label"].Str(),new Vector2(x,.06f),new Vector2(x+slotWidth-.015f,.16f),Gold,
                     () => {
                         foreach(var b in choices) if(b!=null)b.interactable=false;
                         responseText.text="Đang lưu lựa chọn…";

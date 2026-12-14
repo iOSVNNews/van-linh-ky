@@ -7,7 +7,7 @@ const {join,resolve}=require('node:path');
 const {once}=require('node:events');
 const {setTimeout:wait}=require('node:timers/promises');
 const {createIpaServer}=require('../ipa_server');
-test('Hồng Hoang branches over the authenticated Unity API and persists three preparations in Hồi II and reaches Hồi VII with different evidence and costs',async t=>{
+test('Hồng Hoang branches over the authenticated Unity API and persists three preparations in Hồi II and reaches two tested endings through all nine acts',async t=>{
     const dataDir=mkdtempSync(join(tmpdir(),'vlk-story-'));
     let app;
     const start=async()=>{
@@ -303,13 +303,57 @@ test('Hồng Hoang branches over the authenticated Unity API and persists three 
     assert.equal((await choose('hear-memory',slabB.revision,b)).status,409);
     assert.deepEqual(economy(),existing);
 
+    async function storyWin(token,scene,attack,proof,encounter,shield,delay){
+        assert.equal((await choose(proof,scene.revision,token)).status,409);
+        const r=await choose(attack,scene.revision,token);
+        assert.equal(r.status,200,JSON.stringify(r.json));
+        const b=r.json.battle;
+        assert.equal(b.storyEncounter,encounter);
+        assert.equal(b.battleMap.id,'vlk_hunt_map_4');
+        assert.equal(b.p.shield,Math.round(b.p.maxHp*shield));
+        const live=[...app.game.battles.values()].find(x=>x.id===b.id);
+        assert.equal(live.m.nextAttackAt-live.startAt,2000+delay);
+        await doWin(token,b);
+        assert.equal((await choose(proof,scene.revision,token)).status,409);
+        const revealed=await choose(proof,scene.revision+1,token);
+        assert.equal(revealed.status,200,JSON.stringify(revealed.json));
+        return revealed.json;
+    }
+    async function playFinal(token,branch,first,duChoice,last,shield,delay){
+        const docket=(await choose(first,branch.revision,token)).json;
+        assert.equal(docket.scene,'black-tide-docket');
+        assert.match(docket.text,shield?/Mận đã nghe lời/:/bản chép riêng/);
+        const pearls=await storyWin(token,docket,'fight-ink-drake','read-shoal','hoi-7-ink',shield,delay);
+        assert.equal(pearls.scene,'black-tide-pearls');
+        const vow=(await choose('meet-ferryman',pearls.revision,token)).json;
+        const brother=(await choose('ask-about-brother',vow.revision,token)).json;
+        const gate=(await choose(duChoice,brother.revision,token)).json;
+        assert.equal(gate.chapter,'hoi-9');
+        assert.equal((await choose(last,gate.revision,token)).status,409);
+        const pact=await storyWin(token,gate,'fight-first-tide','enter-gate','hoi-9-first-tide',shield ? .30 : 0,delay?3500:0);
+        assert.equal(pact.scene,'final-pact');
+        const ending=(await choose(last,pact.revision,token)).json;
+        assert.equal((await choose(last,pact.revision,token)).status,409);
+        const chronicle=(await choose('read-epilogue',ending.revision,token)).json;
+        assert.equal(chronicle.complete,true);
+        assert.deepEqual(chronicle.choices,[]);
+        return chronicle;
+    }
+    const chronicleA=await playFinal(a,witnessEnding,'demand-transfer','take-testimony','keep-gate',.25,0);
+    const chronicleB=await playFinal(b,rubbingEnding,'trace-duplicate','put-him-on-ferry','share-night',0,3000);
+    assert.equal(chronicleA.ending,'seal');
+    assert.equal(chronicleB.ending,'watch');
+    assert.match(chronicleA.text,/Dư Hoài còn trong sổ/);
+    assert.match(chronicleB.text,/chưa ký lời khai/);
+    assert.deepEqual(economy(),existing);
+
     const stopped=once(app.server,'close');
     app.close();await stopped;await start();
     const signedIn=(await call('/api/auth/account/login',{identity:'vanlan',password:pw})).json.accessToken;
     const restored=(await call(story,null,signedIn)).json;
-    assert.deepEqual(restored,witnessEnding);
+    assert.deepEqual(restored,chronicleA);
     const signedInB=(await call('/api/auth/account/login',{identity:'duhoai',password:pw})).json.accessToken;
-    assert.deepEqual((await call(story,null,signedInB)).json,rubbingEnding);
+    assert.deepEqual((await call(story,null,signedInB)).json,chronicleB);
     assert.equal(restored.floodProof,'bank-stake');assert.equal(restored.floodCost,'courier-escaped');
     assert.equal(restored.orderChoice,'warn');
     assert.equal(restored.route,'pursuit');assert.equal(restored.evidence,'bone');
@@ -410,4 +454,42 @@ test('both Hồi VI ledger paths accept either ending and preserve inherited Gò
         assert.equal(result.forgeChoice,'save-mold');
         assert.equal(result.floodProof,'bank-stake');
     }
+});
+
+
+test('all twelve final story paths reach their terminal chronicle with the earlier costs intact',()=>{
+    const {storyRoutes}=require('../ipa_core/vlk_story');
+    const url='/api/v1/van-linh-ky/story';
+    const user={id:'fixture'};
+    for(const [oathChoice,entry,first] of [
+        ['witness','black-tide-witness','demand-transfer'],
+        ['rubbing','black-tide-rubbing','trace-duplicate'],
+    ]) for(const [duChoice,duCommand] of [['testimony','take-testimony'],['ferry','put-him-on-ferry']])
+        for(const [ending,endCommand] of [['release','release-names'],['seal','keep-gate'],['watch','share-night']]){
+            const store={data:{players:{fixture:{version:2,scene:entry,revision:1,
+                forgeChoice:'save-mold',orderChoice:'warn',sluiceChoice:'save-homes',route:'pursuit',oathChoice
+            }}},flush(){}};
+            const won=new Set();
+            const routes=storyRoutes(store,()=>true,{hasWon:(id,key)=>won.has(key)});
+            const read=()=>routes['GET '+url]({user});
+            const move=choice=>routes['POST '+url]({user,body:{choice,revision:read().revision}});
+            move(first);
+            assert.throws(()=>move('read-shoal'),{status:409});
+            won.add('hoi-7-ink');
+            move('read-shoal'); move('meet-ferryman'); move('ask-about-brother'); move(duCommand);
+            assert.throws(()=>move('enter-gate'),{status:409});
+            won.add('hoi-9-first-tide');
+            move('enter-gate');
+            const selected=move(endCommand);
+            if(ending==='seal')assert.match(selected.text,/Bà Tần gọi tên con/);
+            const terminal=move('read-epilogue');
+            assert.equal(terminal.chapter,'hoi-9');
+            assert.equal(terminal.ending,ending);
+            assert.equal(terminal.oathChoice,oathChoice);
+            assert.equal(terminal.duChoice,duChoice);
+            assert.equal(terminal.complete,true);
+            assert.equal(terminal.forgeChoice,'save-mold');
+            assert.match(terminal.text,/Hạp vẫn chờ/);
+            assert.throws(()=>move(endCommand),{status:409});
+        }
 });
