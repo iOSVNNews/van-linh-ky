@@ -19,9 +19,9 @@ test('all dedicated art files can be packaged, signed, and downloaded from a sta
     const manifest = preparePvePack(stage);
     assert.deepEqual(preparePvePack(stage),manifest);
     assert.equal(manifest.kind,'pve-battle-painting');
-    assert.deepEqual(manifest.assets.map(a=>a.id),Array.from({length:15},(_,i)=>
+    assert.deepEqual(manifest.assets.map(a=>a.id),Array.from({length:19},(_,i)=>
         regionalBattleMap('map_'+(i+1),'pve_small_monster').id));
-    assert.equal(new Set(manifest.assets.map(a=>a.sha256)).size,15);
+    assert.equal(new Set(manifest.assets.map(a=>a.sha256)).size,19);
 
     const {privateKey,publicKey} = generateKeyPairSync('ed25519');
     const priv = privateKey.export({type:'pkcs8',format:'pem'});

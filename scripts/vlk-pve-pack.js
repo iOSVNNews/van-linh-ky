@@ -22,6 +22,10 @@ const dedicated = {
     13: 'VLK-PvE-map-13.png',
     14: 'VLK-PvE-map-14.png',
     15: 'VLK-PvE-map-15.png',
+    16: 'VLK-PvE-map-16.png',
+    17: 'VLK-PvE-map-17.png',
+    18: 'VLK-PvE-map-18.png',
+    19: 'VLK-PvE-map-19.png',
 };
 const signature = Buffer.from('89504e470d0a1a0a', 'hex');
 const endsWithIend = Buffer.from('0000000049454e44ae426082', 'hex');

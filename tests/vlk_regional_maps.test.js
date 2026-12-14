@@ -64,7 +64,7 @@ test('new province paintings use separate full-width art assets for their existi
     const sig=Buffer.from([137,80,78,71,13,10,26,10]);
     const hashes=new Set();
     const guids=new Set();
-    const provinces = [[2,'U Châu'],[5,'Lôi Châu'],[6,'Viêm Châu'],[8,'Man Châu'],[10,'Thiên Ngoại Tiên Vực'],[11,'Thánh Linh Đại Lục'],[12,"Đạo Nguyên Thiên"],[13,"Chí Tôn Thần Giới"],[14,"Hỗn Độn Cổ Giới"],[15,"Bản Nguyên Hải"]];
+    const provinces = [[2,'U Châu'],[5,'Lôi Châu'],[6,'Viêm Châu'],[8,'Man Châu'],[10,'Thiên Ngoại Tiên Vực'],[11,'Thánh Linh Đại Lục'],[12,"Đạo Nguyên Thiên"],[13,"Chí Tôn Thần Giới"],[14,"Hỗn Độn Cổ Giới"],[15,"Bản Nguyên Hải"],[16,"Vạn Đạo Thần Vực"],[17,"Thời Không Trường Hà"],[18,"Siêu Thoát Thiên"],[19,"Sáng Thế Thần Quốc"]];
     for(const [province,name] of provinces){
         const slot=regionalBattleMap('map_'+province,'pve_small_monster');
         const asset=path.join(root,'VLK-PvE-map-'+String(province).padStart(2,'0')+'.png');

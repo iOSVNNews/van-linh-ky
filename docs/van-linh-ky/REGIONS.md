@@ -21,10 +21,10 @@ Mỗi châu có một mã tranh bãi săn PvE riêng; một châu có nhiều b�
 | Chí Tôn Thần Giới | Thềm núi xám, cột chạm rồng Việt ở rìa · đã có |
 | Hỗn Độn Cổ Giới | Lòng chảo bụi tím, đá xếp nghiêng ở xa · đã có |
 | Bản Nguyên Hải | Bãi vỏ sò sáng và vệt thủy triều phía xa · đã có |
-| Vạn Đạo Thần Vực | Ngã ba đường đá, chuông gió bằng đồng |
-| Thời Không Trường Hà | Bờ sông cổ, những phiến đá vạch bóng nắng |
-| Siêu Thoát Thiên | Rặng thông trên cao, vách đá trắng lạnh |
-| Sáng Thế Thần Quốc | Bình nguyên đỏ nhạt, tường đất và mái ngói nhìn từ xa |
+| Vạn Đạo Thần Vực | Ngã ba đường đá, chuông gió bằng đồng · đã có |
+| Thời Không Trường Hà | Bờ sông cổ, những phiến đá vạch bóng nắng · đã có |
+| Siêu Thoát Thiên | Rặng thông trên cao, vách đá trắng lạnh · đã có |
+| Sáng Thế Thần Quốc | Bình nguyên đỏ nhạt, tường đất và mái ngói nhìn từ xa · đã có |
 
 Ưu tiên tạo độ khác nhau bằng địa hình kể chuyện, đường chân trời, vật liệu và màu, không chỉ đổi tông. Khi thêm nền Unity, đặt ảnh gốc và metadata ở `Assets/Resources/BattleMaps/VLK-PvE-map-NN.png`. Ba nền gốc đầu tiên giữ đường dẫn đã dùng trước đó. Cơ chế tải gói tranh ngoài IPA chưa triển khai; đợt đầu chỉ đưa tranh đang dùng vào nhánh làm việc.
 
@@ -34,7 +34,7 @@ Lôi Châu và Man Châu hoàn tất nhóm 8 châu Phàm Giới có tranh bãi s
 
 ## Gói tranh tải riêng (thử trên máy phát triển)
 
-`node scripts/vlk-pve-pack.js /duong/dan/staging` tách 15 tranh thành các tệp
+`node scripts/vlk-pve-pack.js /duong/dan/staging` tách 19 tranh thành các tệp
 PNG mang tên theo SHA-256, kèm `manifest.json` ánh xạ từ mã trận về đúng ảnh.
 Có thể chạy không kèm đường dẫn để chỉ xem danh mục và tổng dung lượng.
 Dùng `scripts/sign-vlk-manifest.js` để ký danh mục bằng khóa bên ngoài repo;
