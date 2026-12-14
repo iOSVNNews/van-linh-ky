@@ -12,3 +12,10 @@ Nút tiện ích dùng nền sơn mờ xanh chàm, viền đồng và chữ sán
 - **Vật phẩm:** giữ nền và hướng đổ bóng chung, dùng hình chai, túi và viên ấn dễ phân biệt; không dùng icon kiểu thẻ cùng một nền sáng.
 
 Tranh nền mới do dot (OpenAI) dựng cho iOSVN. Nguồn tranh khác và ảnh có sẵn ở bản cũ chưa thay đổi. Chưa qua kiểm tra Unity hay iPhone thật; cần kiểm tra độ rõ của nhân vật nhỏ, đòn đỏ trên nền đất, nút bấm và tốc độ trên thiết bị trước phát hành.
+
+## Khung và độ rộng bản chơi thử
+[Quỷ Cốc Bát Hoang chính thức](https://store.steampowered.com/app/1468810/_Tale_of_Immortal/?l=english) làm mốc chất tranh và cách đặt nhân vật trong cảnh ngang. Nguồn này là trò chơi đơn, không cung cấp kích thước PvP chính thức để đối chiếu. Cảnh Lôi đài mới là sân lát sen đối xứng; nền PvE Tịch Lâm lệch cảnh quan với am đá bên trái. Ảnh dùng crop theo tỷ lệ màn hình và không kéo dãn.
+
+Hai sân chiến đấu thử có khung logic **1,35 lần chiều ngang và 1,18 lần chiều cao vùng nhìn**. Camera đi theo trong giới hạn cảnh, HUD không dời. Đây là tham số của Vạn Linh Ký, không phải số đo của game tham chiếu. Tầm đánh, giá vật phẩm và xử lý kết quả trên máy chủ không được thay từ bản chỉnh khung này. PvP vẫn theo triển khai cũ: vị trí đối thủ trong cảnh chưa được đồng bộ trực tiếp giữa hai máy. Chưa kiểm tra thời gian chạy ngang, điểm sinh hai phía, rìa map, né đòn hoặc độ mượt trên iPhone.
+
+Bản đồ hành tẩu giữ 19 châu 256 × 160 ô/châu, không sửa dữ liệu va chạm. Bảng thực đo có thể tạo lại bằng `node scripts/vlk-map-audit.js`.

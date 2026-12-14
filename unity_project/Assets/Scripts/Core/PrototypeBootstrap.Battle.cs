@@ -198,7 +198,33 @@ namespace IOSVN.TuTien.Core
         private float dimFrom, dimUntil;
         private RectTransform worldLayer, backLayer, fighterLayer, fxLayer;
         private Vector2 cameraOffset, cameraVelocity;
-        private const float ArenaWorldScale = 1.06f;
+        private RawImage arenaPainting;
+        private Rect arenaCrop;
+        private Vector2 viewportSize;
+        private const float ArenaWidthInScreens = 1.35f;
+        private const float ArenaHeightInScreens = 1.18f;
+
+        internal static Vector2 ArenaDisplaySize(Vector2 view) => new Vector2(
+            Mathf.Max(1f, view.x) * ArenaWidthInScreens,
+            Mathf.Max(1f, view.y) * ArenaHeightInScreens);
+
+        internal static Rect ArenaCoverUv(Texture image, Rect crop, Vector2 size)
+        {
+            var sourceAspect = (image.width * crop.width) / Mathf.Max(1f, image.height * crop.height);
+            var ratio = (size.x / Mathf.Max(1f, size.y)) / Mathf.Max(.01f, sourceAspect);
+            var w = crop.width * Mathf.Min(1f, ratio);
+            var h = crop.height * Mathf.Min(1f, 1f / Mathf.Max(.01f, ratio));
+            return new Rect(crop.x + (crop.width - w) * .5f, crop.y + (crop.height - h) * .5f, w, h);
+        }
+
+        internal static Vector2 ArenaPanTarget(Vector2 player, Vector2 view, Vector2 bounds)
+        {
+            var dead = new Vector2(view.x * .25f, view.y * .12f);
+            var limit = Vector2.Max(Vector2.zero, (bounds - view) * .5f);
+            return new Vector2(
+                Mathf.Clamp(player.x - Mathf.Clamp(player.x, -dead.x, dead.x), -limit.x, limit.x),
+                Mathf.Clamp(player.y - Mathf.Clamp(player.y, -dead.y, dead.y), -limit.y, limit.y));
+        }
         private static readonly Color Cream = new Color32(244, 236, 220, 255);
         private static readonly Color Gold = new Color32(232, 196, 120, 255);
 
@@ -216,11 +242,10 @@ namespace IOSVN.TuTien.Core
             worldLayer = new GameObject("Battlefield", typeof(RectTransform)).GetComponent<RectTransform>();
             worldLayer.SetParent(root, false);
             worldLayer.anchorMin = worldLayer.anchorMax = new Vector2(.5f, .5f);
-            var groundAspect = painting == null ? root.rect.width / root.rect.height
-                : painting.width * uv.width / (painting.height * uv.height);
-            var worldHeight = Mathf.Max(root.rect.height, root.rect.width / groundAspect) * ArenaWorldScale;
-            worldLayer.sizeDelta = new Vector2(worldHeight * groundAspect, worldHeight);
+            worldLayer.sizeDelta = ArenaDisplaySize(root.rect.size);
             worldLayer.anchoredPosition = Vector2.zero;
+            viewportSize = root.rect.size;
+            arenaCrop = uv;
             worldLayer.localScale = Vector3.one;
             // The painted ground spans the whole large world, including its distant perimeter.
             if (painting != null)
@@ -231,7 +256,8 @@ namespace IOSVN.TuTien.Core
                 r.anchorMin = Vector2.zero; r.anchorMax = Vector2.one;
                 r.offsetMin = r.offsetMax = Vector2.zero;
                 bg.texture = painting;
-                bg.uvRect = uv;
+                arenaPainting = bg;
+                bg.uvRect = ArenaCoverUv(painting, uv, worldLayer.sizeDelta);
                 bg.raycastTarget = false;
             }
             var shade = InkUi.Simple(root, "Vignette", InkUi.Cloud, new Color(.05f, .06f, .08f, .12f), Vector2.zero);
@@ -1038,6 +1064,14 @@ namespace IOSVN.TuTien.Core
         private void Update()
         {
             if (battle.IsNull) return;
+            var viewNow = arena.rect.size;
+            if (worldLayer != null && viewNow.x > 0f && viewNow.y > 0f && viewNow != viewportSize)
+            {
+                viewportSize = viewNow;
+                worldLayer.sizeDelta = ActionBattle.ArenaDisplaySize(viewNow);
+                if (arenaPainting != null)
+                    arenaPainting.uvRect = ActionBattle.ArenaCoverUv(arenaPainting.texture, arenaCrop, worldLayer.sizeDelta);
+            }
             var dt = Mathf.Min(Time.deltaTime, .05f);
             // movement
             var bounds = worldLayer != null ? worldLayer.rect : arena.rect;
@@ -1066,7 +1100,7 @@ namespace IOSVN.TuTien.Core
             if (!over && !previewHold)
             {
                 var target = playerPos + new Vector2(monsterPos.x < playerPos.x ? -300 : 300, 20);
-                monsterPos = Vector2.MoveTowards(monsterPos, target, 140f * dt);
+                monsterPos = ClampToBattleGround(Vector2.MoveTowards(monsterPos, target, 140f * dt), bounds.size, monster.Height);
             }
             var mLunge = Time.time < monsterLungeUntil
                 ? -toMonster * 150f * monsterLungeScale * Mathf.Sin((monsterLungeUntil - Time.time) / monsterLungeTime * Mathf.PI)
@@ -1183,17 +1217,7 @@ namespace IOSVN.TuTien.Core
         private void UpdateCamera(Rect bounds, float dt)
         {
             if (worldLayer == null) return;
-            // Keep a broad safe area inside the phone view. Once the player crosses it,
-            // scroll the world smoothly and stop at the actual map boundary.
-            var view = arena.rect;
-            var deadZone = new Vector2(Mathf.Max(1f, view.width * .30f), Mathf.Max(1f, view.height * .12f));
-            var screenPosition = playerPos;
-            var target = new Vector2(
-                screenPosition.x - Mathf.Clamp(screenPosition.x, -deadZone.x, deadZone.x),
-                screenPosition.y - Mathf.Clamp(screenPosition.y, -deadZone.y, deadZone.y));
-            var maxPan = new Vector2(Mathf.Max(0f, (bounds.width - view.width) * .5f), Mathf.Max(0f, (bounds.height - view.height) * .5f));
-            target.x = Mathf.Clamp(target.x, -maxPan.x, maxPan.x);
-            target.y = Mathf.Clamp(target.y, -maxPan.y, maxPan.y);
+            var target = ArenaPanTarget(playerPos, arena.rect.size, bounds.size);
             cameraOffset = Vector2.SmoothDamp(cameraOffset, target, ref cameraVelocity, .24f, Mathf.Infinity, dt);
             worldLayer.anchoredPosition = -cameraOffset;
         }
