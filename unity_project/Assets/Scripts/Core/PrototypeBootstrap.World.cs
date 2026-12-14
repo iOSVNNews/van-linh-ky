@@ -1548,6 +1548,7 @@ namespace IOSVN.TuTien.Core
                 ("", "Phóng to", run(() => worldView?.ZoomBy(1.25f))),
                 ("", "Thu nhỏ", run(() => worldView?.ZoomBy(1f / 1.25f))),
             };
+            if (offlinePreview) items.Insert(4, ("dan_duoc", "Luyện chế", run(OpenCraftScreen)));
             if (!offlinePreview) items.Add(("scroll", "Sổ truyện", run(OpenVanLinhStory)));
             if (offlinePreview) items.Add(("arrowLeft", "Thoát thế giới", run(() => Confirm("Rời thế giới", "Quay lại màn hình đăng nhập?", "Thoát ra", ExitOfflineWorld))));
             foreach (var item in items)

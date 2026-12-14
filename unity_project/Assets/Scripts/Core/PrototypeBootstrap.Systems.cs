@@ -899,6 +899,7 @@ namespace IOSVN.TuTien.Core
 
         private void OpenCraftScreen()
         {
+            if (offlinePreview) { OpenOfflineCraft(); return; }
             var back = BackTarget();
             Fetch("/crafting", data =>
             {
