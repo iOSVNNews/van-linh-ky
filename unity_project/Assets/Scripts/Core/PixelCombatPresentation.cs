@@ -228,7 +228,8 @@ namespace IOSVN.TuTien.Core
                 case "coast": return LoadIllustratedGround("battle-vlk-coast") ??
                     LoadIllustratedGround(pvp ? "battle-pham-duel" : "battle-pham-pve-hoang-nguyen");
                 case "forest": return LoadIllustratedGround(pvp ? "battle-pham-duel" : "battle-pham-small-monster");
-                case "highland": return LoadIllustratedGround("battle-pham-pve-bang-lien");
+                case "highland": return LoadIllustratedGround(pvp ? "VLK-Van-Son-PvP" : "VLK-Van-Son-PvE") ??
+                    LoadIllustratedGround(pvp ? "battle-pham-duel" : "battle-pham-pve-bang-lien");
                 case "stone": return LoadIllustratedGround(pvp ? "battle-pham-sat-phat" : "battle-pham-pve-hoang-nguyen");
                 case "cloud": return LoadIllustratedGround(pvp ? "battle-pham-sect-arena" : "battle-pham-world-boss");
                 default: return null;
