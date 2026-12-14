@@ -67,12 +67,12 @@ def configure(project_file: Path, bundle_id: str) -> None:
     for config_id in config_ids:
         config_match = block_for_id(source, config_id)
         config_block = config_match.group(0)
-        config_block = replace_build_setting(config_block, "PRODUCT_NAME", "TuTienGioi")
+        config_block = replace_build_setting(config_block, "PRODUCT_NAME", "VanLinhKy")
         config_block = replace_build_setting(
             config_block, "PRODUCT_BUNDLE_IDENTIFIER", bundle_id
         )
         config_block = replace_build_setting(
-            config_block, "INFOPLIST_KEY_CFBundleDisplayName", '"Tu Tiên Giới"'
+            config_block, "INFOPLIST_KEY_CFBundleDisplayName", '"Vạn Linh Ký"'
         )
         updates.append((config_match.start(), config_match.end(), config_block))
 

@@ -2,7 +2,7 @@
 
 Dự án game tu tiên Việt cho iPhone, tiếp tục từ nền Unity của Tu Tiên Giới. Bản Unity cũ được giữ để đối chiếu khi chuyển sang cốt truyện, tạo hình và dữ liệu mới. Các mục bên dưới mô tả bản cũ, không phải danh sách tính năng đã xác nhận cho Vạn Linh Ký.
 
-Trạng thái: đang phát triển. Chưa có IPA Vạn Linh Ký phát hành từ repo này.
+Trạng thái: đang phát triển. Chưa có IPA Vạn Linh Ký phát hành từ repo này. Khi đủ điều kiện phát hành, tìm `VanLinhKy-unsigned.ipa` hoặc `VanLinhKy-signed.ipa` trong Releases. Bản chưa ký cần ký bằng chứng chỉ cá nhân trước khi cài; các IPA Tu Tiên Giới cũ được giữ nguyên.
 
 Ý tưởng & điều phối: iOSVN. Phát triển, biên kịch và minh họa: dot (OpenAI). © iOSVN.
 
