@@ -69,6 +69,11 @@ on:
         required: false
         type: boolean
         default: false
+      publish_tester_prerelease:
+        description: 'Publish a new unsigned pre-release for testers after the build passes'
+        required: false
+        type: boolean
+        default: false
       publish_signed_release:
         description: 'Attach the signed IPA to a GitHub Release'
         required: false
@@ -454,6 +459,22 @@ jobs:
             exit 1
           fi
           gh release create "$TAG" "${RUNNER_TEMP}/VanLinhKy-unsigned.ipa" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Vạn Linh Ký - IPA chưa ký ${GITHUB_RUN_NUMBER}" --notes "IPA kiểm thử của Vạn Linh Ký. Dùng công cụ cài đặt phù hợp và ký bằng chứng chỉ cá nhân."
+
+      - name: Create tester pre-release
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.export_ipa && inputs.publish_tester_prerelease && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/van-linh-ky-rebrand') }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="van-linh-ky-test-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+          IPA="${RUNNER_TEMP}/VanLinhKy-unsigned.ipa"
+          /usr/bin/unzip -tq "$IPA"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'Tester tag exists; refusing to overwrite.' >&2
+            exit 1
+          fi
+          gh release create "$TAG" "$IPA" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "Vạn Linh Ký - Bản thử ${GITHUB_RUN_NUMBER}" --notes "Bản thử Unity, chưa phải bản hoàn thiện. IPA chưa ký: ký bằng chứng chỉ cá nhân trước khi cài. Chưa xác nhận chơi online trên AWS."
 
       - uses: actions/upload-artifact@v4
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.export_signed_ipa }}
