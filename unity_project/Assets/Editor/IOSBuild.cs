@@ -55,13 +55,26 @@ namespace IOSVN.TuTien.Editor
             if (string.IsNullOrEmpty(projectRoot)) throw new BuildFailedException("Could not resolve the Unity project directory.");
             var resolvedOutputPath = Path.GetFullPath(Path.Combine(projectRoot, outputPath));
 
-            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            var lanQa = Argument("-vlkLanQa", "false") == "true";
+            if (lanQa && (bundleId != "com.iosvn.vanlinhky.lanqa" ||
+                !Uri.TryCreate(configuredUrl, UriKind.Absolute, out var lanUrl) || lanUrl.Scheme != Uri.UriSchemeHttp ||
+                !IsPrivateIpv4(lanUrl.Host) || lanUrl.IsDefaultPort || lanUrl.AbsolutePath != "/api" ||
+                lanUrl.UserInfo.Length != 0 || lanUrl.Query.Length != 0 || lanUrl.Fragment.Length != 0 || serverConfig == null))
+                throw new BuildFailedException("LAN QA requires the separate QA bundle and a private IPv4 HTTP API address.");
+            var oldHttp = PlayerSettings.insecureHttpOption;
+            BuildReport report;
+            try
             {
-                scenes = scenes,
-                locationPathName = resolvedOutputPath,
-                target = BuildTarget.iOS,
-                options = BuildOptions.None,
-            });
+                if (lanQa) PlayerSettings.insecureHttpOption = InsecureHttpOption.AlwaysAllowed;
+                report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+                {
+                    scenes = scenes,
+                    locationPathName = resolvedOutputPath,
+                    target = BuildTarget.iOS,
+                    options = BuildOptions.None,
+                });
+            }
+            finally { if (lanQa) PlayerSettings.insecureHttpOption = oldHttp; }
             if (report.summary.result != BuildResult.Succeeded)
                 throw new BuildFailedException($"iOS export failed: {report.summary.result} ({report.summary.totalErrors} errors).");
             var revision = Argument("-iosSourceRevision", Environment.GetEnvironmentVariable("GITHUB_SHA"));
@@ -76,6 +89,14 @@ namespace IOSVN.TuTien.Editor
                 if (string.Equals(args[i], name, StringComparison.OrdinalIgnoreCase))
                     return args[i + 1].StartsWith("-", StringComparison.Ordinal) ? fallback : args[i + 1];
             return fallback;
+        }
+
+        private static bool IsPrivateIpv4(string host)
+        {
+            if (!System.Net.IPAddress.TryParse(host, out var address)) return false;
+            var b = address.GetAddressBytes();
+            return b.Length == 4 && (b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] <= 31) ||
+                (b[0] == 192 && b[1] == 168));
         }
 
         private static bool IsValidBundleId(string value)

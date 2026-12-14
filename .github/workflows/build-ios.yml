@@ -34,6 +34,11 @@ on:
       - '.github/workflows/build-ios.yml'
   workflow_dispatch:
     inputs:
+      lan_qa:
+        description: 'Private-network QA only; never sign or publish'
+        required: false
+        type: boolean
+        default: false
       cache_xcode_export_only:
         description: 'Cache the source Xcode export without compiling an IPA'
         required: false
@@ -111,6 +116,13 @@ jobs:
           path: unity_project/Library
           key: unity-library-macos-${{ hashFiles('unity_project/ProjectSettings/ProjectVersion.txt', 'unity_project/Packages/manifest.json') }}
           restore-keys: unity-library-macos-
+
+      - name: Restrict LAN QA to a dedicated unsigned artifact
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.lan_qa }}
+        shell: bash
+        env:
+          ALLOWED_LAN_QA: ${{ startsWith(github.ref, 'refs/heads/codex/vlk-lan-qa-') && inputs.use_prebuilt_xcode && inputs.export_ipa && !inputs.publish_release && !inputs.publish_tester_prerelease && !inputs.publish_signed_release && !inputs.export_signed_ipa && !inputs.publish_container }}
+        run: test "$ALLOWED_LAN_QA" = 'true'
 
       - name: Download existing Unity Xcode export
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.use_prebuilt_xcode == true && (inputs.xcode_export_run_id == '' || inputs.xcode_export_run_id == null) }}
@@ -206,7 +218,7 @@ jobs:
       - name: Set Vạn Linh Ký app target identity
         shell: bash
         env:
-          IOS_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'com.iosvn.tutiengioi' }}
+          IOS_BUNDLE_ID: ${{ inputs.lan_qa && 'com.iosvn.vanlinhky.lanqa' || vars.IOS_BUNDLE_ID || 'com.iosvn.tutiengioi' }}
         run: |
           set -euo pipefail
           python3 .github/scripts/configure_ios_app_target.py "$IOS_PROJECT_PATH" "$IOS_BUNDLE_ID"
@@ -256,7 +268,7 @@ jobs:
       - name: Compile for iOS device without signing
         shell: bash
         env:
-          IOS_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'com.iosvn.tutiengioi' }}
+          IOS_BUNDLE_ID: ${{ inputs.lan_qa && 'com.iosvn.vanlinhky.lanqa' || vars.IOS_BUNDLE_ID || 'com.iosvn.tutiengioi' }}
         run: |
           set -euo pipefail
           xcodebuild -project "$IOS_PROJECT_PATH" -scheme Unity-iPhone \
@@ -270,7 +282,7 @@ jobs:
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.export_signed_ipa }}
         shell: bash
         env:
-          IOS_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'com.iosvn.tutiengioi' }}
+          IOS_BUNDLE_ID: ${{ inputs.lan_qa && 'com.iosvn.vanlinhky.lanqa' || vars.IOS_BUNDLE_ID || 'com.iosvn.tutiengioi' }}
           IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
           IOS_CERTIFICATE_P12_BASE64: ${{ secrets.IOS_CERTIFICATE_P12_BASE64 }}
           IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
@@ -380,7 +392,7 @@ jobs:
         if: ${{ (github.event_name == 'workflow_dispatch' && inputs.export_ipa) || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
         shell: bash
         env:
-          IOS_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'com.iosvn.tutiengioi' }}
+          IOS_BUNDLE_ID: ${{ inputs.lan_qa && 'com.iosvn.vanlinhky.lanqa' || vars.IOS_BUNDLE_ID || 'com.iosvn.tutiengioi' }}
         run: |
           set -euo pipefail
           PRODUCTS_PATH="$RUNNER_TEMP/ios-derived/Build/Products/Release-iphoneos"
@@ -409,6 +421,9 @@ jobs:
           APP_NAME="$(basename "$APP_PATH")"
           ditto "$APP_PATH" "$RUNNER_TEMP/unsigned-ipa/Payload/$APP_NAME"
           UNSIGNED_APP="$RUNNER_TEMP/unsigned-ipa/Payload/$APP_NAME"
+          if [[ "$BUNDLE_ID" == 'com.iosvn.vanlinhky.lanqa' ]]; then
+            /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 'Vạn Linh Ký Wi-Fi QA'" "$UNSIGNED_APP/Info.plist"
+          fi
           printf '%s\n' "$GITHUB_SHA" > "$UNSIGNED_APP/iosvn-source-revision.txt"
           # Unity ships UnityRuntime.framework with its own signature even when
           # Xcode builds the outer app with CODE_SIGNING_ALLOWED=NO. Some
