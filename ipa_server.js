@@ -134,7 +134,7 @@ function createIpaServer({ port = Number(process.env.IPA_PORT || 8788), host = p
         const currentWorld = C.MAP_BY_ID.get(String(currentTown?.mapId || ''));
         const immortal = currentWorld ? Boolean(currentWorld.ascensionRequired) : Boolean(player?.ascended);
         if (readVanLinhCatalog) {
-            const regional = regionalBattleMap(currentWorld?.id, modeId);
+            const regional = regionalBattleMap(battle.storyEncounter==='hoi-1-wolf'?'map_1':currentWorld?.id, modeId);
             if (regional) {
                 battle.modeBattleMapId = regional.id;
                 battle.vlkBattleMap = regional;
@@ -378,7 +378,19 @@ function createIpaServer({ port = Number(process.env.IPA_PORT || 8788), host = p
     // Separate preview story progress; no rewards or legacy save entries are changed.
     if (readVanLinhCatalog) {
         const storyStore = new GameStore(path.join(dataDir, 'vlk_story_data.json'));
-        Object.assign(routes, storyRoutes(storyStore, id => game.player(id)));
+        Object.assign(routes, storyRoutes(storyStore, id => game.player(id), {
+            hasWon: id => {
+                const battle = game.battle(id);
+                return battle?.storyEncounter==='hoi-1-wolf'&&battle.result==='win';
+            },
+            start: (id,onWin) => {
+                const battle = game.startStoryWolf(id, () => {
+                    try { onWin(); }
+                    catch (err) { logger.error('[VLK story] Could not save encounter result:', err.message); throw err; }
+                });
+                return withBattleMap(battle.view(game.now(),id), battle, id, 'pve_small_monster');
+            },
+        }));
     }
     const gameplayRoutes = createGameplayRoutes({ game, C, GameError, requireTownRealm, withBattleMap, pveModeForBattle, pvpModeForBattle });
     for (const [key, handler] of Object.entries(gameplayRoutes)) if (!routes[key]) routes[key] = handler;
