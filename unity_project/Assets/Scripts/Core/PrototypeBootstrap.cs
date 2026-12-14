@@ -113,7 +113,7 @@ namespace IOSVN.TuTien.Core
         private OfflineMonsterData activeOfflineMonster;
         private OfflineSkillData activeOfflineSkill;
         private GameObject offlineBattleRoot;
-        private Texture2D offlineBattleTexture;
+        private Texture2D offlineBattleTexture; // Owned procedural fallback only.
         private GameObject offlineInventoryRoot;
         private RectTransform offlinePlayerFighter;
         private RectTransform offlineMonsterFighter;
@@ -2317,10 +2317,11 @@ namespace IOSVN.TuTien.Core
             activeRoamingMonster = selectedRoamingMonster != null && selectedRoamingMonster.point == point ? selectedRoamingMonster : null;
             var monster = FindOfflineMonster(point?.monsterId);
             var loc = point?.town?.name ?? offlineHuntCatalog?.sourceMapName;
-            StartOfflineBattleWithMonster(monster, loc);
+            var provinceId = point?.town?.mapId ?? explorationMap?.id ?? offlineHuntCatalog?.sourceMapId;
+            StartOfflineBattleWithMonster(monster, loc, provinceId, point?.kind == WorldPointKind.Dungeon);
         }
 
-        private void StartOfflineBattleWithMonster(OfflineMonsterData monster, string locationName)
+        private void StartOfflineBattleWithMonster(OfflineMonsterData monster, string locationName, string provinceId, bool cave = false)
         {
             if (offlineBattleRoot != null || offlineActionRunning) return;
             activeOfflineMonster = monster;
@@ -2347,8 +2348,9 @@ namespace IOSVN.TuTien.Core
             offlineBattleRoot.GetComponent<Image>().raycastTarget = false;
             var ground = new GameObject("PixelArena", typeof(RectTransform), typeof(RawImage)); ground.transform.SetParent(offlineBattleRoot.transform, false);
             Place(ground.GetComponent<RectTransform>(), Vector2.zero, Vector2.one);
-            offlineBattleTexture = BuildOfflineBattleGround(activeOfflineMonster);
-            ground.GetComponent<RawImage>().texture = offlineBattleTexture;
+            var importedGround = VlkOfflineBattleArt.Load(provinceId, cave);
+            offlineBattleTexture = importedGround == null ? BuildOfflineBattleGround(activeOfflineMonster) : null;
+            ground.GetComponent<RawImage>().texture = importedGround ?? offlineBattleTexture;
             ground.GetComponent<RawImage>().raycastTarget = false;
             PanelObject("BattleShade", offlineBattleRoot.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0, 0, 0, .20f));
 
@@ -3472,7 +3474,7 @@ namespace IOSVN.TuTien.Core
                 }
                 if (boss != null)
                 {
-                    StartOfflineBattleWithMonster(boss, "Cổ Động Bí Cảnh");
+                    StartOfflineBattleWithMonster(boss, "Cổ Động Bí Cảnh", null, cave: true);
                     return;
                 }
                 ShowStatus("Bí cảnh ngoại tuyến chưa có dữ liệu quái.");
@@ -3733,12 +3735,19 @@ namespace IOSVN.TuTien.Core
         {
             OfflineMonsterData monster = null;
             var locName = hub.IsObject && hub["town"].IsObject ? hub["town"]["name"].Str() : "Thanh Vân Trấn";
+            string provinceId = null;
+            if (worldData != null && worldView != null && uid != null && worldMonsterActors.TryGetValue(uid, out var actor) && actor != null)
+            {
+                var tile = worldView.TileOf(actor.Pos);
+                provinceId = worldData.RegionAt(tile.x, tile.y)?.id;
+            }
             if (hub.IsObject && hub["worldMonsters"].IsList)
             {
                 foreach (var m in hub["worldMonsters"].Items)
                 {
                     if (m["uid"].Str() == uid)
                     {
+                        provinceId ??= FindOfflineTown(m["townId"].Str())?.mapId;
                         var mid = m["monsterId"].Str();
                         monster = FindOfflineMonster(mid);
                         if (monster == null)
@@ -3764,7 +3773,7 @@ namespace IOSVN.TuTien.Core
                 monster = offlineHuntCatalog.monsters[0];
             if (monster != null)
             {
-                StartOfflineBattleWithMonster(monster, locName);
+                StartOfflineBattleWithMonster(monster, locName, provinceId ?? worldMapId ?? offlineHuntCatalog?.sourceMapId);
             }
             else
             {

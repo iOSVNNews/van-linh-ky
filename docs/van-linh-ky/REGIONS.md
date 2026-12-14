@@ -45,3 +45,11 @@ nên mất mạng không làm thay đổi cách chọn nền. Chỉ bỏ ảnh k
 đã kiểm tải bằng HTTPS, xác thực chữ ký/hash, bộ nhớ đệm và nền dự phòng trên
 iPhone. Con số trong danh mục là dung lượng PNG tải xuống, không phải dung
 lượng đã giảm được của IPA.
+
+## Cách dùng trong chế độ ngoại tuyến
+
+Trận bãi săn lấy tranh theo châu của điểm săn. Khi gặp quái đi lại trên bản đồ
+lớn, vị trí của quái được ưu tiên hơn thành trấn cuối cùng người chơi ghé.
+Cổ động dùng nền hang riêng. Nếu không nhận ra mã châu hoặc không có tranh,
+game vẫn tạo nền pixel cũ. Khi rời trận, chỉ nền pixel tạo tại chỗ bị hủy,
+không hủy ảnh nhập sẵn dùng ở trận sau. Không thay đổi API hay luật đánh online.
