@@ -16,6 +16,8 @@ const { createGmailMailer } = require('./gmail_mailer');
 const { createAccountOAuth } = require('./account_oauth');
 const { createGameplayRoutes } = require('./ipa_routes');
 const { openVanLinhCatalog } = require('./ipa_core/vlk_catalog');
+const { storyRoutes } = require('./ipa_core/vlk_story');
+const { regionalBattleMap } = require('./ipa_core/vlk_regional_maps');
 
 const ROOT = __dirname;
 const DATA_DIR = path.resolve(process.env.IPA_DATA_DIR || path.join(ROOT, 'server_data'));
@@ -125,10 +127,20 @@ function createIpaServer({ port = Number(process.env.IPA_PORT || 8788), host = p
     };
 
     const battleMapFor = (userId, battle, modeId) => {
-        const player = game.player(userId);
+        if (battle.vlkBattleMap?.modeId === modeId) return battle.vlkBattleMap;
+        // Both duelists must see one shared choice, regardless of who polls first.
+        const player = game.player(battle.p1?.userId ?? userId);
         const currentTown = C.TOWN_BY_ID.get(String(player?.town || ''));
         const currentWorld = C.MAP_BY_ID.get(String(currentTown?.mapId || ''));
         const immortal = currentWorld ? Boolean(currentWorld.ascensionRequired) : Boolean(player?.ascended);
+        if (readVanLinhCatalog) {
+            const regional = regionalBattleMap(currentWorld?.id, modeId);
+            if (regional) {
+                battle.modeBattleMapId = regional.id;
+                battle.vlkBattleMap = regional;
+                return regional;
+            }
+        }
         const set = getBattleMapSets(game.now()).find(item => item.requiresAscension === immortal);
         const mode = set?.modes.find(item => item.id === modeId);
         if (!mode?.maps?.length) return null;
@@ -363,6 +375,11 @@ function createIpaServer({ port = Number(process.env.IPA_PORT || 8788), host = p
 
     // Every remaining system of the shared engine (bag, crafting, market, sect, social,
     // companion, party, inbox, events, rankings...). IPA-specific routes above win.
+    // Separate preview story progress; no rewards or legacy save entries are changed.
+    if (readVanLinhCatalog) {
+        const storyStore = new GameStore(path.join(dataDir, 'vlk_story_data.json'));
+        Object.assign(routes, storyRoutes(storyStore, id => game.player(id)));
+    }
     const gameplayRoutes = createGameplayRoutes({ game, C, GameError, requireTownRealm, withBattleMap, pveModeForBattle, pvpModeForBattle });
     for (const [key, handler] of Object.entries(gameplayRoutes)) if (!routes[key]) routes[key] = handler;
 
