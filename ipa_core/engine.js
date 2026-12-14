@@ -1808,16 +1808,17 @@ class Battle {
             if (reqMa && (player?.maScore || 0) < reqMa) return { ok: false, msg: `${skill.name} yêu cầu Ma Tính tối thiểu ${reqMa} (hiện có ${player?.maScore || 0}).` };
             if (skill.reqDao && Number(player?.daoScore ?? player?.daoTam ?? 100) < skill.reqDao) return { ok: false, msg: `${skill.name} yêu cầu Đạo Tâm tối thiểu ${skill.reqDao}.` };
             if (stunned && skill.kind !== 'escape') return { ok: false, msg: 'Đang bị choáng! Chỉ kỹ năng giải khống dùng được.' };
-            const previousReadyAt = player.cd[skillId] || 0;
-            const readyAt = skillCooldownUntil(player.cd, skillId, now);
-            if (readyAt !== previousReadyAt) this.game.touch();
+            const cooldowns = this.storyEncounter ? p.storyCooldowns : player.cd;
+            const previousReadyAt = cooldowns[skillId] || 0;
+            const readyAt = skillCooldownUntil(cooldowns, skillId, now);
+            if (!this.storyEncounter && readyAt !== previousReadyAt) this.game.touch();
             if (now < readyAt) return { ok: false, msg: `Còn ${Math.ceil((readyAt - now) / 1000)} giây.` };
             if (p.mp < skill.mp) return { ok: false, msg: 'Không đủ linh lực.' };
             if (skill.summonBeast && !(player?.beasts || []).length) return { ok: false, msg: 'Bạn cần thu phục linh thú trước khi triệu hoán.' };
             mark();
             p.mp -= skill.mp;
-            player.cd[skillId] = now + skill.cd * 1000;
-            this.game.touch();
+            cooldowns[skillId] = now + skill.cd * 1000;
+            if (!this.storyEncounter) this.game.touch();
             const res = this.useSkill(p, skill, now);
             this.tick(now);
             if (typeof res === 'object' && res !== null) {
@@ -1826,6 +1827,7 @@ class Battle {
             return { ok: true, msg: res };
         }
         if (a === 'item') {
+            if (this.storyEncounter) return { ok: false, msg: 'Trận truyện không dùng vật phẩm.' };
             const index = Number(action.i);
             const uidItem = player?.quick[index];
             const item = player?.items.find(it => it.uid === uidItem && it.place === 'bag' && it.kind === 'cons');
@@ -2060,7 +2062,13 @@ class Battle {
             if (result === 'win') p.final = !p.out ? 'win' : (p.out === 'down' ? 'win_down' : p.out);
             else if (result === 'timeout') p.final = p.out === 'down' ? 'lose' : (p.out || 'timeout');
             else p.final = p.out === 'escaped' ? 'escaped' : (p.out === 'fled' ? 'fled' : (result === 'fled' ? 'fled' : 'lose'));
-            p.summary = this.game.settleBattle(this, p, now);
+            p.summary = this.storyEncounter ? {
+                notes:[p.final==='win'?'U Lang đã lùi. Trở lại sổ truyện để xem chiếc thẻ.':'Chưa lấy được thẻ. Có thể thử lại từ sổ truyện.']
+            } : this.game.settleBattle(this, p, now);
+        }
+        if (this.storyEncounter && result==='win') {
+            try { this.onStoryWin(); }
+            catch { /* Story endpoint retries saving from the retained server result. */ }
         }
     }
 
@@ -2070,6 +2078,7 @@ class Battle {
         const m = this.m;
         return {
             id: this.id, now, over: this.over, result: this.over ? p.final : null, summary: p.summary,
+            ...(this.storyEncounter ? { storyEncounter: this.storyEncounter } : {}),
             worldBossDaily: this.worldMonsterUid && this.monsterDef.worldBoss
                 ? this.game.getWorldBossDaily(this.game.player(p.userId), now)
                 : null,
@@ -2092,9 +2101,9 @@ class Battle {
             skills: player ? player.slots.map((id, i) => {
                 const s = C.SKILL_BY_ID.get(id);
                 const locked = !this.game.slotUnlocked(p.realmIndex, i) || Boolean(s && s.realm > p.realmIndex);
-                return s ? { i, id, name: s.name, icon: s.icon || '✨', kind: s.kind, rarity: s.rarity, readyAt: player.cd[id] || 0, mp: s.mp, escape: s.kind === 'escape', big: Boolean(s.big), locked } : { i, id: null, locked };
+                return s ? { i, id, name: s.name, icon: s.icon || '✨', kind: s.kind, rarity: s.rarity, readyAt: (this.storyEncounter ? p.storyCooldowns : player.cd)[id] || 0, mp: s.mp, escape: s.kind === 'escape', big: Boolean(s.big), locked } : { i, id: null, locked };
             }) : [],
-            items: player ? player.quick.map((uidItem, i) => {
+            items: player && !this.storyEncounter ? player.quick.map((uidItem, i) => {
                 const item = player.items.find(it => it.uid === uidItem && it.place === 'bag');
                 return item ? { i, uid: item.uid, id: item.id, name: itemName(item), qty: item.qty } : { i, uid: null };
             }) : [],
@@ -4014,6 +4023,26 @@ class Game {
         for (const m of players) this.battles.set(String(m.userId), battle);
         if (party && players.length > 1) { party.ready = {}; party.at = now; this._syncPartiesToData(); }
         this.touch();
+        return battle;
+    }
+
+    startStoryWolf(userId, onWin) {
+        const p = this.requirePlayer(userId);
+        const key = String(userId);
+        const active = this.activeBattle(key);
+        if (active?.storyEncounter === 'hoi-1-wolf') return active;
+        if (active || (this.pvpManualBattles?.get(key) && !this.pvpManualBattles.get(key).over))
+            fail('Hãy kết thúc trận hiện tại trước.');
+        if (p.activeDungeon || p.traveling) fail('Hãy rời bí cảnh hoặc chờ tới nơi trước.');
+        const wolf = C.MONSTER_BY_ID.get('ty_soi_con');
+        const battle = new Battle(this, [p], { ...wolf, name:'U Lang', realm:0, explicitStats:true,
+            hp:120, maxHp:120, atk:9, def:3, spd:8 }, this.now());
+        battle.storyEncounter = 'hoi-1-wolf';
+        battle.onStoryWin = onWin;
+        battle.p.storyCooldowns = {};
+        // This is a private encounter, not a town hunt; it does not use open-world slots.
+        battle.p.hp = battle.p.maxHp;
+        this.battles.set(key,battle);
         return battle;
     }
 

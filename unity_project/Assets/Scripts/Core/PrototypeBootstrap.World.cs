@@ -1575,6 +1575,11 @@ namespace IOSVN.TuTien.Core
                             (next,problem)=>{
                                 if(panel==null||!panel.gameObject.activeInHierarchy)return;
                                 if(next.IsNull)client.Get(route,(latest,readError)=>Render(latest,problem??readError));
+                                else if(next["battle"].IsObject)
+                                {
+                                    close();
+                                    OpenBattle("pve", next["battle"]);
+                                }
                                 else Render(next,problem);
                             });
                     },panel));

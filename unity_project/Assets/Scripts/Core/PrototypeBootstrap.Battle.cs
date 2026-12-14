@@ -114,6 +114,11 @@ namespace IOSVN.TuTien.Core
         internal void BattleFinished(J battle)
         {
             actionBattle = null;
+            if (!string.IsNullOrEmpty(battle["storyEncounter"].Str()))
+            {
+                RefreshHub(() => { SafeShowWorld(); OpenVanLinhStory(); });
+                return;
+            }
             var won = battle["result"].Str().StartsWith("win");
             if (won && !string.IsNullOrEmpty(battle["dungeonLeaderId"].Str()))
             {
@@ -1013,7 +1018,7 @@ namespace IOSVN.TuTien.Core
             var fill = go.gameObject.AddComponent<Image>();
             ModernUi.Fill(fill, 26f);
             fill.color = new Color32(196, 150, 70, 255);
-            owner.BattleText(go, "Text", won && !string.IsNullOrEmpty(b["dungeonLeaderId"].Str()) ? "Ải tiếp theo" : "Trở về", ModernUi.SemiBold, 30, new Color32(30, 22, 14, 255),
+            owner.BattleText(go, "Text", won && !string.IsNullOrEmpty(b["dungeonLeaderId"].Str()) ? "Ải tiếp theo" : !string.IsNullOrEmpty(b["storyEncounter"].Str()) ? "Về sổ truyện" : "Trở về", ModernUi.SemiBold, 30, new Color32(30, 22, 14, 255),
                 TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             var button = go.gameObject.AddComponent<Button>();
             button.targetGraphic = fill;
