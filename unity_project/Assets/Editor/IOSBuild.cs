@@ -26,8 +26,8 @@ namespace IOSVN.TuTien.Editor
             if (!IsValidBundleId(bundleId)) throw new BuildFailedException("IOS_BUNDLE_ID must be a reverse-DNS identifier, for example com.studio.game.");
 
             PlayerSettings.companyName = "iOSVN";
-            PlayerSettings.productName = "Tu Tiên Giới";
-            PlayerSettings.iOS.applicationDisplayName = "Tu Tiên Giới";
+            PlayerSettings.productName = "Vạn Linh Ký";
+            PlayerSettings.iOS.applicationDisplayName = "Vạn Linh Ký";
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, bundleId);
             // "Faster (smaller) builds": far less generated C++ so IL2CPP does not run out of memory on 16 GB machines.
             PlayerSettings.SetIl2CppCodeGeneration(NamedBuildTarget.iOS, Il2CppCodeGeneration.OptimizeSize);
