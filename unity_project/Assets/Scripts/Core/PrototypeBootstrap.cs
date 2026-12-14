@@ -312,11 +312,13 @@ namespace IOSVN.TuTien.Core
         private void OnApplicationFocus(bool focused)
         {
             if (!focused && offlineBattleRoot != null) offlineBattleInput.ClearDirections(Time.time);
+            if (focused && accountLinksOpen) RefreshAccountProfile();
         }
 
         private void OnApplicationPause(bool paused)
         {
             if (paused && offlineBattleRoot != null) offlineBattleInput.ClearDirections(Time.time);
+            if (!paused && accountLinksOpen) RefreshAccountProfile();
         }
 
         private Button BattleMoveButton(string label, Vector2 min, Vector2 max, Vector2 direction)
