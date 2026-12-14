@@ -1,4 +1,14 @@
-# 🌟 Tính năng nổi bật
+# Vạn Linh Ký
+
+Dự án game tu tiên Việt cho iPhone, tiếp tục từ nền Unity của Tu Tiên Giới. Bản Unity cũ được giữ để đối chiếu khi chuyển sang cốt truyện, tạo hình và dữ liệu mới. Các mục bên dưới mô tả bản cũ, không phải danh sách tính năng đã xác nhận cho Vạn Linh Ký.
+
+Trạng thái: đang phát triển. Chưa có IPA Vạn Linh Ký phát hành từ repo này.
+
+Ý tưởng & điều phối: iOSVN. Phát triển, biên kịch và minh họa: dot (OpenAI). © iOSVN.
+
+---
+
+## Tính năng của bản Unity trước đây
 
 ### 1. Bản đồ Thế giới & Thần hành Phi hành
 - **19 Châu rộng lớn (256×160 ô):** Mỗi châu được bao quanh bởi rặng núi biên giới khép kín. Người tu tiên đi bộ sẽ bị núi cao, sông sâu và rừng rậm ngăn lối.
