@@ -8,7 +8,7 @@ Kho **bản thử trên iPhone**. Nhánh `main` là bản thử mới nhất, kh
 2. Chọn lượt dựng **thành công** trên `main` hoặc `qa/ios`. Ở cuối trang, tải `VanLinhKy-QA-IPA-…` trong mục **Artifacts** rồi giải nén.
 3. Ký `VanLinhKy-QA-unsigned.ipa` bằng chứng chỉ cá nhân của riêng bạn và cài lên iPhone. Sao lưu dữ liệu chơi trước nếu đang dùng bản thử khác.
 
-Nếu không có Artifacts thì lượt đó chưa tạo IPA. [Lượt dựng gần nhất của đợt này](https://github.com/iOSVNNews/van-linh-ky/actions/runs/49280141983) đã qua kiểm tra dữ liệu AWS, nhưng dừng ở bước cài Unity Editor trên máy build GitHub. Nhánh thử lưu IPA trong **Actions**, không tự đăng Releases.
+Nếu không có Artifacts thì lượt đó chưa tạo IPA. [Lượt dựng QA từ Unity trên PC](https://github.com/iOSVNNews/van-linh-ky/actions/runs/49282767012) dùng project Xcode xuất từ đúng mã nguồn. Lượt này có thể dùng tên artifact `TuTienGioi-unsigned-ipa`. Nhánh thử lưu IPA trong **Actions**, không tự đăng Releases.
 
 ## Thử gì trong đợt này?
 
@@ -19,11 +19,17 @@ Nếu không có Artifacts thì lượt đó chưa tạo IPA. [Lượt dựng g�
 
 Các kết quả trên đến từ Unity và kiểm tra tải qua HTTPS. **Chưa xác nhận toàn bộ trên iPhone hoặc trong trận PvP thật.** Kho AWS chỉ chứa ảnh QA và danh sách tải, tách khỏi máy chủ và dữ liệu người chơi.
 
-## Ảnh giao diện
+## Ảnh giao diện hiện tại
 
-Ảnh từ dự án để tham khảo bố cục; có thể khác bản đang dựng.
+Ảnh preview **chụp trong Unity trên PC** từ mã bản thử hiện tại, không phải ảnh chụp trên iPhone.
 
-[Tạo nhân vật](unity_project/docs/game-creator.png) · [Bản đồ](unity_project/docs/game-world.png) · [Chiến đấu](unity_project/docs/game-battle.png) · [Hành trang](unity_project/docs/game-bag.png)
+![Màn hình đăng nhập Vạn Linh Ký](docs/qa/preview-login.png)
+
+![Tạo nhân vật với mục Trang phục riêng](docs/qa/preview-creator-outfit.png)
+
+![Tùy chỉnh đôi mắt trong mục Gương mặt](docs/qa/preview-creator-eyes.png)
+
+
 
 ## Báo lỗi
 
