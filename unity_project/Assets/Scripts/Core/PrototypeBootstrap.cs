@@ -2516,12 +2516,8 @@ namespace IOSVN.TuTien.Core
             if (offlineMonsterHealthFill != null) offlineMonsterHealthFill.fillAmount = Mathf.Clamp01(offlineBattleMonsterHp / (float)OfflineMonsterBattleMaxHp(activeOfflineMonster));
         }
 
-        private int OfflineMonsterBattleMaxHp(OfflineMonsterData monster)
-        {
-            var health = Mathf.Max(110f, monster == null ? 110f : monster.hp * .42f);
-            if (monster?.worldBoss == true) health *= 2f;
-            return Mathf.Clamp(Mathf.RoundToInt(health), 110, 18000);
-        }
+        private int OfflineMonsterBattleMaxHp(OfflineMonsterData monster) =>
+            VlkOfflineBalance.MonsterHealth(monster?.realm ?? 0, monster?.hp ?? 0, monster?.worldBoss == true);
 
         private int OfflineMonsterAttackDamage(OfflineMonsterData monster)
         {
@@ -2565,7 +2561,7 @@ namespace IOSVN.TuTien.Core
             }
             offlinePlayerFighter.anchoredPosition = playerHome + direction;
             if (skill) offlineMonsterImage.color = new Color32(255, 184, 102, 255);
-            var rawDamage = (skill ? 88 : 51) + offlineProgress.realmIndex * (skill ? 15 : 9);
+            var rawDamage = skill ? 88 + offlineProgress.realmIndex * 15 : VlkOfflineBalance.Strike(offlineProgress.realmIndex);
             if (skill)
             {
                 var kind = activeOfflineSkill?.kind ?? "atk";
@@ -2574,7 +2570,8 @@ namespace IOSVN.TuTien.Core
                 if (kind == "stun") offlineEnemyStunnedUntil = Time.time + 1.8f;
                 if (kind == "heal") offlineProgress.hp = Mathf.Min(OfflinePlayerMaxHp(), offlineProgress.hp + Mathf.Max(28, rawDamage / 2));
             }
-            var damage = Mathf.Max(18, rawDamage - Mathf.Clamp(activeOfflineMonster.def / 12, 0, 180));
+            var armor = VlkOfflineBalance.MonsterArmor(activeOfflineMonster.realm, activeOfflineMonster.def);
+            var damage = Mathf.Max(18, rawDamage - armor);
             if (skill && activeOfflineSkill?.kind == "dot") damage += Mathf.Max(8, damage / 5);
             offlineBattleMonsterHp = Mathf.Max(0, offlineBattleMonsterHp - damage);
             offlineMonsterImage.GetComponent<PixelCreatureAnimator>()?.Hit();
@@ -2593,7 +2590,8 @@ namespace IOSVN.TuTien.Core
                 offlineBattleOver = true;
                 offlineBossArt?.Clear();
                 offlineProgress.kills++;
-                offlineProgress.stones += 300 + activeOfflineMonster.realm * 45;
+                var earnedStones = VlkOfflineBalance.RewardStones(activeOfflineMonster.realm);
+                offlineProgress.stones += earnedStones;
                 GrantOfflineExperience(activeOfflineMonster);
                 if (activeRoamingMonster != null)
                 {
@@ -2613,7 +2611,7 @@ namespace IOSVN.TuTien.Core
                     icon.GetComponent<Image>().sprite = LoadPixelIcon("PixelArt/Items/" + drop.Key); icon.GetComponent<Image>().preserveAspect = true;
                 }
                 offlineBattleTitle.text = "CHIẾN THẮNG  ·  " + activeOfflineMonster.name;
-                offlineBattleMessage.text += "\nRƠI ĐỒ  ·  " + string.Join("   ·   ", description);
+                offlineBattleMessage.text += $"\n+{earnedStones:N0} linh thạch  ·  " + string.Join("   ·   ", description);
                 SetOfflineButtonLabel(offlineLeaveButton, "NHẶT ĐỒ  ·  VỀ MAP");
                 SaveOfflineProgress();
                 ShowOfflineBattleVitals();
