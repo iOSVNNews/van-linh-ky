@@ -6,7 +6,7 @@ const {tmpdir}=require('node:os');
 const {join,resolve}=require('node:path');
 const {once}=require('node:events');
 const {createIpaServer}=require('../ipa_server');
-test('Hồi I reads and branches through the authenticated Unity API, persists, and does not award legacy resources',async t=>{
+test('Hồng Hoang branches over the authenticated Unity API and persists three entrances to Hồi II',async t=>{
     const dataDir=mkdtempSync(join(tmpdir(),'vlk-story-'));
     let app;
     const start=async()=>{
@@ -44,6 +44,7 @@ test('Hồi I reads and branches through the authenticated Unity API, persists, 
     assert.equal((await choose('keep',0)).status,409);
     assert.equal((await choose('follow',0)).json.scene,'ferry');
     assert.equal((await choose('follow',0)).status,409);
+    assert.deepEqual((await call(story,null,a)).json.choices.map(c=>c.id),['rescue-keeper','fight-wolf']);
     assert.equal((await choose('read',1)).status,409);
     const started=await choose('fight-wolf',1);
     assert.equal(started.status,200,JSON.stringify(started.json));
@@ -51,6 +52,7 @@ test('Hồi I reads and branches through the authenticated Unity API, persists, 
     assert.equal(started.json.battle.m.name,'U Lang');
     assert.equal(started.json.battle.battleMap.id,'vlk_hunt_map_1');
     assert.equal((await choose('fight-wolf',1)).json.battle.id,started.json.battle.id);
+    assert.equal((await choose('rescue-keeper',1)).status,409);
     const fight=(a,token)=>call('/api/battle/act',{a},token);
     assert.equal((await fight('item',a)).json.result.ok,false);
     assert.equal((await fight('attack',b)).status,409);
@@ -69,25 +71,58 @@ test('Hồi I reads and branches through the authenticated Unity API, persists, 
     assert.equal((await choose('read',1)).status,409);
     const read=await call(story,null,a);
     assert.equal(read.json.revision,2);
-    assert.equal((await choose('read',2)).json.scene,'tablet');
-    assert.equal((await choose('return',3)).json.scene,'returned');
+    assert.equal((await choose('rescue-keeper',2)).status,409);
+    const bone=(await choose('read',2)).json;
+    assert.equal(bone.scene,'bone'); assert.equal(bone.evidence,'bone');
+    assert.equal((await choose('return',3)).json.scene,'flood');
     assert.equal((await choose('keep',3)).status,409);
-    assert.equal((await choose('inspect-bowl',4)).json.choices.length,0);
-    assert.equal((await choose('inspect-bowl',5)).status,409);
+    const pursuit=(await choose('climb',4)).json;
+    assert.equal(pursuit.chapter,'hoi-2'); assert.equal(pursuit.route,'pursuit');
     assert.equal((await call(story,null,b)).json.scene,'inn');
     assert.equal((await choose('follow',0,b)).status,200);
     assert.equal((await choose('read',1,b)).status,409);
-    let other=(await choose('fight-wolf',1,b)).json.battle;
+    assert.equal((await choose('rescue-keeper',1,b)).json.evidence,'witness');
+    assert.equal((await choose('fight-wolf',2,b)).status,409);
+    assert.equal((await choose('test-ferryman',2,b)).json.scene,'testimony');
+    const witness=(await choose('cross-together',3,b)).json;
+    assert.equal(witness.chapter,'hoi-2'); assert.equal(witness.route,'witness');
+    assert.equal(witness.scene,'ridge'); assert.equal(witness.evidence,'witness');
+
+    const c=await register('nho_muoi');
+    assert.equal((await character('Nhỏ Muối',c)).status,200);
+    await choose('follow',0,c);
+    let other=(await choose('fight-wolf',1,c)).json.battle;
     for(let i=0;i<40&&!other.over;i++){
         now+=350;
-        other=(await fight('attack',b)).json.battle;
+        other=(await fight('attack',c)).json.battle;
     }
     assert.equal(other.result,'win');
-    assert.equal((await choose('read',2,b)).json.scene,'tablet');
-    assert.equal((await choose('keep',3,b)).json.scene,'kept');
+    assert.equal((await choose('read',2,c)).json.scene,'bone');
+    assert.equal((await choose('keep',3,c)).json.scene,'salt-path');
+    const salt=(await choose('take-salt-road',4,c)).json;
+    assert.equal(salt.chapter,'hoi-2'); assert.equal(salt.route,'salt');
+    assert.notEqual(pursuit.text,salt.text);
+    assert.notEqual(salt.text,witness.text);
+
     const stopped=once(app.server,'close');
     app.close();await stopped;await start();
     const signedIn=(await call('/api/auth/account/login',{identity:'vanlan',password:pw})).json.accessToken;
     const restored=(await call(story,null,signedIn)).json;
-    assert.equal(restored.scene,'returned');assert.equal(restored.revision,5);assert.match(restored.text,/Dư Hoài/);
+    assert.equal(restored.scene,'pursuit');assert.equal(restored.revision,5);assert.equal(restored.chapter,'hoi-2');
+    assert.equal(restored.route,'pursuit');assert.equal(restored.evidence,'bone');
+});
+
+test('legacy Hồi I save keeps its scene, revision and original clue',()=>{
+    const {storyRoutes}=require('../ipa_core/vlk_story');
+    const key='/api/v1/van-linh-ky/story';
+    const store={data:{players:{legacy:{scene:'kept',revision:3,clue:false}}},flush(){}};
+    const routes=storyRoutes(store,()=>true,{});
+    const current=routes['GET '+key]({user:{id:'legacy'}});
+    assert.equal(current.scene,'kept');
+    assert.equal(current.revision,3);
+    assert.equal(current.chapter,'hoi-1');
+    assert.deepEqual(current.choices.map(c=>c.id),['inspect-bowl']);
+    const next=routes['POST '+key]({user:{id:'legacy'},body:{choice:'inspect-bowl',revision:3}});
+    assert.equal(next.revision,4);
+    assert.match(next.text,/Dư Hoài, người khách/);
 });

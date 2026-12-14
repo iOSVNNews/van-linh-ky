@@ -1530,7 +1530,7 @@ namespace IOSVN.TuTien.Core
         private void OpenVanLinhStory()
         {
             if (client == null) { ShowStatus("Chưa kết nối máy chủ."); return; }
-            var panel = Modal("HỒI I · THANH VÂN CỐC", 920f, 650f, out var close);
+            var panel = Modal("VẠN LINH KÝ · SỔ TRUYỆN", 920f, 650f, out var close);
             var sceneTitle = Label("Đang mở sổ truyện…", 29, Gold, TextAnchor.MiddleLeft,
                 new Vector2(.07f,.76f), new Vector2(.93f,.87f), panel);
             var actor = Label("", 20, Gold, TextAnchor.MiddleLeft,
@@ -1556,7 +1556,7 @@ namespace IOSVN.TuTien.Core
                         () => { close(); OpenVanLinhStory(); },panel));
                     return;
                 }
-                sceneTitle.text=result["title"].Str("Thanh Vân Cốc");
+                sceneTitle.text=result["title"].Str("Sổ truyện");
                 actor.text=result["speaker"].Str();
                 body.text=result["text"].Str();
                 responseText.text=error ?? "";

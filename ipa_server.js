@@ -379,6 +379,7 @@ function createIpaServer({ port = Number(process.env.IPA_PORT || 8788), host = p
     if (readVanLinhCatalog) {
         const storyStore = new GameStore(path.join(dataDir, 'vlk_story_data.json'));
         Object.assign(routes, storyRoutes(storyStore, id => game.player(id), {
+            isActive: id => game.activeBattle(id)?.storyEncounter==='hoi-1-wolf',
             hasWon: id => {
                 const battle = game.battle(id);
                 return battle?.storyEncounter==='hoi-1-wolf'&&battle.result==='win';
