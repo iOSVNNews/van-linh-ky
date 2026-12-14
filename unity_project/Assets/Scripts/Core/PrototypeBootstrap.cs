@@ -42,7 +42,7 @@ namespace IOSVN.TuTien.Core
         }
 
         [Serializable] private sealed class OfflineInventoryStack { public string id; public int quantity; }
-        [Serializable] private sealed class OfflineProgressSave { public int hp = 240; public int kills; public int stones = 30000; public int realmIndex; public int experience; public string currentTownId; public string monClass = "kiem"; public List<OfflineInventoryStack> items = new List<OfflineInventoryStack>(); }
+        [Serializable] private sealed class OfflineProgressSave { public int hp = 240; public int kills; public int stones = 30000; public int realmIndex; public int experience; public string currentTownId; public string monClass = "kiem"; public List<OfflineInventoryStack> items = new List<OfflineInventoryStack>(); public List<VlkWornItem> worn = new List<VlkWornItem>(); public List<VlkOfflineSkillPreset> skillPresets; public int waterfallPropLootMask; }
 
         private static readonly Color Ink = new Color32(13, 18, 27, 255);
         private static readonly Color Panel = new Color32(25, 33, 43, 255);
@@ -113,11 +113,15 @@ namespace IOSVN.TuTien.Core
         private OfflineMonsterData activeOfflineMonster;
         private OfflineSkillData activeOfflineSkill;
         private GameObject offlineBattleRoot;
-        private Texture2D offlineBattleTexture;
+        private VlkThanhChauFx offlineThanhChauFx;
+        private VlkLivingArena offlineLivingArena;
+        private VlkBattlePresentation.Role offlineMonsterArtRole;
+        private Texture2D offlineBattleTexture; // Owned procedural fallback only.
         private GameObject offlineInventoryRoot;
         private RectTransform offlinePlayerFighter;
         private RectTransform offlineMonsterFighter;
         private Image offlineMonsterImage;
+        private VlkOfflineBossArt offlineBossArt;
         private Image offlinePlayerHealthFill;
         private Image offlinePlayerManaFill;
         private Image offlineMonsterHealthFill;
@@ -127,8 +131,8 @@ namespace IOSVN.TuTien.Core
         private bool offlineActionRunning;
         private bool offlineProgressLoaded;
         private readonly List<OfflineSkillData> offlineBattleSkills = new List<OfflineSkillData>();
-        private int offlineBattleSkillIndex;
-        private Vector2 offlineBattleMoveInput;
+        private readonly VlkOfflineBattleInput offlineBattleInput = new VlkOfflineBattleInput();
+        private Button offlineAutoButton;
         private Vector2 offlinePlayerBattlePosition;
         private float offlineNextEnemyAttackTime;
         private float offlineBattleMotionTime;
@@ -209,26 +213,32 @@ namespace IOSVN.TuTien.Core
             if (offlineBattleRoot == null || offlinePlayerFighter == null || offlineMonsterFighter == null || offlineBattleOver) return;
             var bounds = offlineBattleRoot.GetComponent<RectTransform>().rect;
             var playerPosition = offlinePlayerBattlePosition;
+            var now = Time.time;
+            var canAutomate = offlineBattleInput.CanAutomate(now);
             if (!offlineActionRunning)
             {
-                var enemy = (Vector2)offlineMonsterFighter.localPosition;
-                var distanceToEnemy = Vector2.Distance(playerPosition, enemy);
-                var orbit = new Vector2(Mathf.Sin(offlineBattleMotionTime * 1.85f), Mathf.Cos(offlineBattleMotionTime * 2.2f)) * 92f;
-                var destination = distanceToEnemy > 150f ? enemy : enemy + orbit;
-                var automaticDirection = (destination - playerPosition).normalized;
-                var input = offlineBattleMoveInput.sqrMagnitude > .01f ? offlineBattleMoveInput.normalized : automaticDirection;
-                playerPosition += input * ((offlineBattleMoveInput.sqrMagnitude > .01f ? 330f : 155f) * Time.deltaTime);
+                var manual = offlineBattleInput.HasHeld;
+                var input = manual ? offlineBattleInput.Direction : Vector2.zero;
+                if (!manual && canAutomate)
+                {
+                    var enemy = (Vector2)offlineMonsterFighter.localPosition;
+                    var distanceToEnemy = Vector2.Distance(playerPosition, enemy);
+                    var orbit = new Vector2(Mathf.Sin(offlineBattleMotionTime * 1.85f), Mathf.Cos(offlineBattleMotionTime * 2.2f)) * 92f;
+                    var destination = distanceToEnemy > 150f ? enemy : enemy + orbit;
+                    input = (destination - playerPosition).normalized;
+                }
+                playerPosition += input * ((manual ? 330f : 155f) * Time.deltaTime);
                 playerPosition.x = Mathf.Clamp(playerPosition.x, -bounds.width * .45f, bounds.width * .45f);
                 playerPosition.y = Mathf.Clamp(playerPosition.y, -bounds.height * .31f, bounds.height * .32f);
                 offlinePlayerBattlePosition = playerPosition;
                 offlinePlayerFighter.localPosition = playerPosition + Vector2.up * Mathf.Sin(offlineBattleMotionTime * 7f) * 3f;
             }
 
+            UpdateOfflineArenaProps(playerPosition, now);
             offlineBattleMotionTime += Time.deltaTime;
             var enemyPosition = offlineMonsterFighter.localPosition;
             var distance = Vector2.Distance(playerPosition, enemyPosition);
-            offlinePlayerFighter.localScale = new Vector3(enemyPosition.x > playerPosition.x ? -1f : 1f, 1f, 1f);
-            offlineMonsterFighter.localScale = new Vector3(playerPosition.x < enemyPosition.x ? -1f : 1f, 1f, 1f);
+            ApplyOfflineArtDepth(bounds, playerPosition, enemyPosition, distance);
             if (!offlineActionRunning)
             {
                 var orbit = new Vector2(Mathf.Sin(offlineBattleMotionTime * 2.1f), Mathf.Cos(offlineBattleMotionTime * 1.7f)) * 30f;
@@ -239,22 +249,24 @@ namespace IOSVN.TuTien.Core
                 enemyPosition.y = Mathf.Clamp(enemyPosition.y, -bounds.height * .31f, bounds.height * .32f);
                 offlineMonsterFighter.localPosition = enemyPosition;
 
-                if (distance < 250f && Time.time >= offlineNextPlayerAttackTime)
+                if (canAutomate && distance < 250f && now >= offlineNextPlayerAttackTime)
                 {
                     OfflineSkillData ready = null;
                     if (offlineBattleEnergy > 0)
                     {
-                        for (var i = offlineBattleSkills.Count - 1; i >= Mathf.Max(0, offlineBattleSkills.Count - 5); i--)
+                        for (var i = offlineBattleSkills.Count - 1; i >= 0; i--)
                         {
                             var candidate = offlineBattleSkills[i];
+                            if (candidate == null) continue;
                             if (!offlineSkillReadyAt.TryGetValue(candidate.id, out var readyAt) || Time.time >= readyAt) { ready = candidate; break; }
                         }
                     }
-                    OfflineBattleAction(ready != null, ready);
+                    OfflineBattleAction(ready != null, ready, allowPropTarget: false);
                 }
 
                 if (distance < 178f && Time.time >= offlineNextEnemyAttackTime && Time.time >= offlineEnemyStunnedUntil)
                 {
+                    offlineBossArt?.Release(Time.time);
                     offlineNextEnemyAttackTime = Time.time + 1.15f;
                     var damage = OfflineMonsterAttackDamage(activeOfflineMonster);
                     offlineProgress.hp = Mathf.Max(0, offlineProgress.hp - damage);
@@ -268,6 +280,7 @@ namespace IOSVN.TuTien.Core
                     {
                         offlineProgress.hp = OfflinePlayerMaxHp() / 2;
                         offlineBattleOver = true;
+                        offlineBossArt?.Clear();
                         offlineBattleTitle.text = "TRỌNG THƯƠNG  ·  ĐƯỢC CỨU VỀ THÀNH";
                         offlineBattleMessage.text = "Chưa nhận được chiến lợi phẩm. Khí huyết đã hồi một nửa.";
                         SetOfflineButtonLabel(offlineLeaveButton, "HỒI THÀNH  ·  VỀ MAP");
@@ -287,15 +300,38 @@ namespace IOSVN.TuTien.Core
             if (offlinePlayerFighter != null) offlinePlayerFighter.GetComponent<Image>().color = Color.white;
         }
 
-        private void SetOfflineBattleMove(Vector2 direction) => offlineBattleMoveInput = direction;
+        private void ToggleOfflineBattleAuto()
+        {
+            if (offlineBattleRoot == null || offlineBattleOver) return;
+            offlineBattleInput.ToggleAuto();
+            SetOfflineButtonLabel(offlineAutoButton, offlineBattleInput.Auto ? "Tự đánh: Bật" : "Tự đánh: Tắt");
+        }
+
+        private void OnApplicationFocus(bool focused)
+        {
+            if (!focused && offlineBattleRoot != null) offlineBattleInput.ClearDirections(Time.time);
+            if (focused && accountLinksOpen) RefreshAccountProfile();
+        }
+
+        private void OnApplicationPause(bool paused)
+        {
+            if (paused && offlineBattleRoot != null) offlineBattleInput.ClearDirections(Time.time);
+            if (!paused && accountLinksOpen) RefreshAccountProfile();
+        }
 
         private Button BattleMoveButton(string label, Vector2 min, Vector2 max, Vector2 direction)
         {
             var button = Button(label, min, max, new Color32(27, 35, 42, 232), () => { }, offlineBattleRoot.transform);
             var trigger = button.gameObject.AddComponent<EventTrigger>();
-            AddBattlePointerEvent(trigger, EventTriggerType.PointerDown, () => SetOfflineBattleMove(direction));
-            AddBattlePointerEvent(trigger, EventTriggerType.PointerUp, () => SetOfflineBattleMove(Vector2.zero));
-            AddBattlePointerEvent(trigger, EventTriggerType.PointerExit, () => SetOfflineBattleMove(Vector2.zero));
+            void Bind(EventTriggerType type, Action<int> dispatch)
+            {
+                var entry = new EventTrigger.Entry { eventID = type };
+                entry.callback.AddListener(data => { if (data is PointerEventData pointer) dispatch(pointer.pointerId); });
+                trigger.triggers.Add(entry);
+            }
+            Bind(EventTriggerType.PointerDown, id => offlineBattleInput.Press(id, direction, Time.time));
+            Bind(EventTriggerType.PointerUp, id => offlineBattleInput.Release(id, direction, Time.time));
+            Bind(EventTriggerType.PointerExit, id => offlineBattleInput.Release(id, direction, Time.time));
             return button;
         }
 
@@ -315,7 +351,12 @@ namespace IOSVN.TuTien.Core
             var patcher = AssetDownloadManager.Instance;
             if (patcher == null) patcher = new GameObject("AssetDownloadManager").AddComponent<AssetDownloadManager>();
             var config = Resources.Load<GameServerConfig>("GameServerConfig");
-            patcher.Configure(config?.assetCdnBaseUrl, config?.apiBaseUrl);
+            startupContentRequired = true;
+#if UNITY_EDITOR
+            if (config != null && config.apiBaseUrl == "http://127.0.0.1:1/ipa/api")
+                startupContentRequired = !config.useBundledContentForEditorQa;
+#endif
+            patcher.Configure(config?.assetCdnBaseUrl, config?.apiBaseUrl, startupContentRequired);
             patcher.OnStatusMessage.AddListener(message =>
             {
                 if (patchStatus != null) patchStatus.text = message;
@@ -328,9 +369,24 @@ namespace IOSVN.TuTien.Core
             {
                 ReceiveStartupMajorUpdate(info);
             });
-            patcher.StartPatchCheck((success, message) =>
+            patcher.StartPatchCheck(CompleteStartupPatchCheck);
+        }
+
+        private void ShowStartupContentRetry()
+        {
+            ClearContent();
+            Label("Cần tải dữ liệu game trước khi chơi", 30, Gold, TextAnchor.MiddleCenter,
+                new Vector2(.08f, .64f), new Vector2(.92f, .76f));
+            Label(startupPatchMessage, 19, Cream, TextAnchor.MiddleCenter,
+                new Vector2(.12f, .40f), new Vector2(.88f, .62f));
+            Button("Thử tải lại", new Vector2(.32f, .22f), new Vector2(.68f, .33f), Gold, () =>
             {
-                CompleteStartupPatchCheck(success, message);
+                if (!startupPatchFinished) return;
+                startupPatchFinished = false;
+                ClearContent();
+                patchStatus = Label("Đang tiếp tục tải dữ liệu…", 18, Cream, TextAnchor.MiddleCenter,
+                    new Vector2(.08f, .42f), new Vector2(.92f, .58f));
+                AssetDownloadManager.Instance.StartPatchCheck(CompleteStartupPatchCheck);
             });
         }
 
@@ -366,7 +422,8 @@ namespace IOSVN.TuTien.Core
                 {
                     majorUpdateShowing = false;
                     Destroy(dialog);
-                    ShowLogin();
+                    startupMajorUpdate = null;
+                    TryFinishStartupSequence();
                 }, parent: dialog.transform);
             }
         }
@@ -402,10 +459,12 @@ namespace IOSVN.TuTien.Core
             ShowAccountForm(false);
         }
 
-        private void PrepareAccountScreen()
+        private void PrepareAccountScreen(bool frontDoor = false)
         {
             ClearContent();
-            authBackdrop = LoginBackdrop.Create(backgroundRoot, Resources.Load<Texture2D>("Brand/LoginLandscapePixel"));
+            var texture = frontDoor ? Resources.Load<Texture2D>("Brand/VLKRedrawThanhVan") : null;
+            authBackdrop = LoginBackdrop.Create(backgroundRoot, texture ?? Resources.Load<Texture2D>("Brand/LoginLandscapePixel"));
+            if (frontDoor) return;
             GameLogo(new Vector2(.005f, .77f), new Vector2(.125f, .98f));
             var tagline = Label("PHÀM GIỚI  ·  TIÊN GIỚI", 17, new Color32(240, 228, 204, 220), TextAnchor.MiddleCenter, new Vector2(.005f, .725f), new Vector2(.125f, .765f));
             tagline.font = ModernUi.SemiBold;
@@ -630,7 +689,11 @@ namespace IOSVN.TuTien.Core
             foreach (var town in hub["allTowns"].Items)
                 if (town["id"].Str() == offlineProgress.currentTownId)
                 {
-                    hub.Set("town", town.Raw);
+                    var savedMap = town["mapId"].Str();
+                    var savedWorld = WorldIdForProvince(savedMap);
+                    if (savedWorld != null && VlkOfflineProgression.CanEnter(offlineProgress.realmIndex,
+                        town["realmMin"].Int(), savedWorld == "world_tien"))
+                        hub.Set("town", town.Raw);
                     break;
                 }
             hub["player"].Set("stones", offlineProgress.stones);
@@ -638,7 +701,7 @@ namespace IOSVN.TuTien.Core
             hub["player"].Set("maxHp", OfflinePlayerMaxHp());
             hub["realm"].Set("index", offlineProgress.realmIndex);
             hub["realm"].Set("name", OfflineRealmName(offlineProgress.realmIndex));
-            hub["player"].Set("ascended", offlineProgress.realmIndex >= 11);
+            hub["player"].Set("ascended", VlkOfflineProgression.IsAscended(offlineProgress.realmIndex));
 
             latestState = NetworkGameClient.ToGameState(hub);
             if (latestState == null)
@@ -668,7 +731,7 @@ namespace IOSVN.TuTien.Core
             SetAtlasOrientation(false);
             if (latestState != null) SetRealmMusic(latestState);
             SafeShowWorld();
-            ShowStatus(choice != null ? $"Chào mừng {choice.name} bước vào Tu Tiên Giới (Ngoại tuyến)!" : "Đã vào thế giới tu tiên ngoại tuyến.");
+            ShowStatus(choice != null ? $"Chào mừng {choice.name} bước vào Vạn Linh Ký (Ngoại tuyến)!" : "Đã vào thế giới tu tiên ngoại tuyến.");
         }
 
         private void ApplyOfflineCharacterChoice(RegisterChoice choice)
@@ -1988,12 +2051,12 @@ namespace IOSVN.TuTien.Core
                 ShowStatus("Chỉ có thể đổi giữa Phàm Giới và Tiên Giới tại Cổng Phi Thăng riêng.");
                 return;
             }
-            if (targetMap.ascensionRequired && offlineProgress.realmIndex < 11)
+            if (targetMap.ascensionRequired && !VlkOfflineProgression.IsAscended(offlineProgress.realmIndex))
             {
                 ShowStatus("Cần hoàn thành Phi Thăng ở cảnh giới 11 trước khi vào Tiên Giới.");
                 return;
             }
-            offlinePreviewState.player.ascended = offlineProgress.realmIndex >= 11;
+            offlinePreviewState.player.ascended = VlkOfflineProgression.IsAscended(offlineProgress.realmIndex);
             offlinePreviewState.realm.index = offlineProgress.realmIndex;
             offlinePreviewState.realm.name = OfflineRealmName(offlineProgress.realmIndex);
             offlinePreviewState.town = town;
@@ -2055,18 +2118,25 @@ namespace IOSVN.TuTien.Core
             if (!string.IsNullOrEmpty(saved))
             {
                 try { offlineProgress = JsonUtility.FromJson<OfflineProgressSave>(saved); }
-                catch { offlineProgress = new OfflineProgressSave(); }
+                catch { offlineProgress = null; }
+                if (offlineProgress == null)
+                {
+                    var backupKey = OfflineProgressKey + ".unreadable";
+                    if (!PlayerPrefs.HasKey(backupKey)) PlayerPrefs.SetString(backupKey, saved);
+                }
             }
+            var freshSave = string.IsNullOrEmpty(saved) || offlineProgress == null;
             if (offlineProgress == null) offlineProgress = new OfflineProgressSave();
             if (offlineProgress.items == null) offlineProgress.items = new List<OfflineInventoryStack>();
-            if (offlineProgress.items.Count == 0)
+            if (freshSave && offlineProgress.items.Count == 0)
             {
                 AddOfflineInventory("moc_kiem", 1);
                 AddOfflineInventory("bo_y", 1);
                 AddOfflineInventory("hoi_xuan_dan", 3);
             }
-            offlineProgress.realmIndex = Mathf.Clamp(offlineProgress.realmIndex, 0, 65);
+            offlineProgress.realmIndex = VlkOfflineProgression.ClampRealm(offlineProgress.realmIndex);
             offlineProgress.experience = Mathf.Max(0, offlineProgress.experience);
+            RefreshOfflineGear();
             offlineProgress.hp = Mathf.Clamp(offlineProgress.hp, 1, OfflinePlayerMaxHp());
             offlineProgressLoaded = true;
             SaveOfflineProgress();
@@ -2074,12 +2144,12 @@ namespace IOSVN.TuTien.Core
 
         private const int OfflineMaxHp = 240;
 
-        private int OfflinePlayerMaxHp() => OfflineMaxHp + Mathf.Max(0, offlineProgress.realmIndex) * 65;
-
-        private int OfflineExperienceToNextRealm() => 300 + Mathf.Max(0, offlineProgress.realmIndex) * 55;
+        private int OfflinePlayerMaxHp() => OfflineMaxHp + Mathf.Max(0, offlineProgress.realmIndex) * 65 + OfflineGearHp();
 
         private string OfflineRealmName(int index)
         {
+            var names = offlineHuntCatalog?.realmNames;
+            if (names != null && index >= 0 && index < names.Length && !string.IsNullOrEmpty(names[index])) return names[index];
             var best = "Cảnh giới " + index;
             foreach (var map in mapCatalog?.maps ?? Array.Empty<MapInfo>())
             {
@@ -2094,23 +2164,19 @@ namespace IOSVN.TuTien.Core
         private void GrantOfflineExperience(OfflineMonsterData monster)
         {
             var oldRealm = offlineProgress.realmIndex;
-            var gained = 120 + Mathf.Max(0, monster.realm) * 45;
-            offlineProgress.experience += gained;
-            while (offlineProgress.realmIndex < 65 && offlineProgress.experience >= OfflineExperienceToNextRealm())
-            {
-                offlineProgress.experience -= OfflineExperienceToNextRealm();
-                offlineProgress.realmIndex++;
-            }
+            var gained = VlkOfflineProgression.Gain(ref offlineProgress.realmIndex, ref offlineProgress.experience, monster.realm);
             var realmUps = offlineProgress.realmIndex - oldRealm;
             if (realmUps > 0)
             {
                 offlineProgress.hp = Mathf.Min(OfflinePlayerMaxHp(), offlineProgress.hp + realmUps * 65);
                 offlinePreviewState.realm.index = offlineProgress.realmIndex;
                 offlinePreviewState.realm.name = OfflineRealmName(offlineProgress.realmIndex);
-                offlinePreviewState.player.ascended = offlineProgress.realmIndex >= 11;
+                offlinePreviewState.player.ascended = VlkOfflineProgression.IsAscended(offlineProgress.realmIndex);
                 offlineBattleMessage.text = $"Đột phá {realmUps} cảnh giới · {offlinePreviewState.realm.name}! +{gained:N0} linh lực.";
             }
-            else offlineBattleMessage.text = $"Đánh bại {monster.name} · +{gained:N0} linh lực.";
+            else offlineBattleMessage.text = gained > 0
+                ? $"Đánh bại {monster.name} · +{gained:N0} linh lực."
+                : $"Đánh bại {monster.name} · đã đạt cảnh giới tối đa.";
         }
 
         private void SaveOfflineProgress()
@@ -2121,9 +2187,9 @@ namespace IOSVN.TuTien.Core
 
         private int OfflineInventoryCount()
         {
-            var total = 0;
+            long total = 0;
             foreach (var item in offlineProgress?.items ?? new List<OfflineInventoryStack>()) total += Mathf.Max(0, item?.quantity ?? 0);
-            return total;
+            return (int)Math.Min(total,int.MaxValue);
         }
 
         private OfflineMonsterData FindOfflineMonster(string id)
@@ -2143,24 +2209,15 @@ namespace IOSVN.TuTien.Core
         private void PrepareOfflineBattleSkills()
         {
             offlineBattleSkills.Clear();
-            foreach (var skill in offlineHuntCatalog?.skills ?? Array.Empty<OfflineSkillData>())
-            {
-                if (skill == null || skill.mon != offlineProgress.monClass || skill.realm > offlineProgress.realmIndex) continue;
-                if (skill.kind == "escape" || skill.kind == "mana") continue;
-                offlineBattleSkills.Add(skill);
-            }
-            if (offlineBattleSkills.Count == 0)
-                offlineBattleSkills.Add(new OfflineSkillData { id = "kiem_khi_tram", mon = "kiem", name = "Kiếm Khí Trảm", kind = "atk", realm = 0, mp = 14 });
-            offlineBattleSkills.Sort((left, right) => left.realm.CompareTo(right.realm));
-            offlineBattleSkillIndex = offlineBattleSkills.Count - 1;
-            activeOfflineSkill = offlineBattleSkills[offlineBattleSkillIndex];
+            offlineBattleSkills.AddRange(VlkOfflineSkillSlots.Resolve(AvailableOfflineSkills(),CurrentOfflinePreset()));
+            activeOfflineSkill = offlineBattleSkills.FindLast(skill => skill != null);
         }
 
         private void UpdateOfflineSkillPresentation()
         {
             foreach (var skill in offlineBattleSkills)
             {
-                if (!offlineSkillCooldownLabels.TryGetValue(skill.id, out var label) || label == null) continue;
+                if (skill == null || !offlineSkillCooldownLabels.TryGetValue(skill.id, out var label) || label == null) continue;
                 var seconds = offlineSkillReadyAt.TryGetValue(skill.id, out var readyAt) ? Mathf.CeilToInt(Mathf.Max(0f, readyAt - Time.time)) : 0;
                 label.text = seconds > 0 ? seconds.ToString() : "";
                 if (offlineSkillCircleButtons.TryGetValue(skill.id, out var button) && button != null)
@@ -2188,8 +2245,11 @@ namespace IOSVN.TuTien.Core
             var area = offlineBattleRoot.GetComponent<RectTransform>().rect;
             var scale = Mathf.Clamp(Mathf.Min(area.width / 1500f, area.height / 790f), .72f, 1.22f);
             rect.sizeDelta = Vector2.one * size * scale;
-            var image = go.GetComponent<Image>(); image.sprite = PixelCombatHudArt.Circle(attack, item); image.preserveAspect = true;
-            var button = go.GetComponent<Button>(); button.interactable = click != null;
+            var image = go.GetComponent<Image>();
+            VlkCombatHudSkin.Control(image, item ? 10f : rect.sizeDelta.x * .5f,
+                attack ? new Color32(114, 51, 39, 250) : new Color32(21, 41, 43, 244),
+                item ? VlkCombatHudSkin.Jade : VlkCombatHudSkin.Bronze, click != null);
+            var button = go.GetComponent<Button>(); button.targetGraphic = image; button.interactable = click != null;
             if (click != null) button.onClick.AddListener(() => click());
             return button;
         }
@@ -2210,11 +2270,10 @@ namespace IOSVN.TuTien.Core
             var attack = MakeOfflineBattleCircle("AttackSword", new Vector2(.91f, .14f), 112f, true, false, () => OfflineBattleAction(false));
             AddOfflineBattleCircleIcon(attack, PixelWeaponArt.ForClass(offlineProgress.monClass), "WeaponPixel");
             ChildText(attack.transform, "AttackLabel", 18, Gold, TextAnchor.MiddleCenter, new Vector2(.15f, .01f), new Vector2(.85f, .22f)).text = "ĐÁNH";
-            var positions = new[] { new Vector2(.75f, .145f), new Vector2(.795f, .282f), new Vector2(.86f, .39f), new Vector2(.935f, .40f), new Vector2(.97f, .28f) };
-            var first = Mathf.Max(0, offlineBattleSkills.Count - 5);
+            var positions = new[] { new Vector2(.74f, .145f), new Vector2(.80f, .145f), new Vector2(.80f, .283f), new Vector2(.87f, .283f), new Vector2(.945f, .283f) };
             for (var i = 0; i < positions.Length; i++)
             {
-                var skill = first + i < offlineBattleSkills.Count ? offlineBattleSkills[first + i] : null;
+                var skill = i < offlineBattleSkills.Count ? offlineBattleSkills[i] : null;
                 var circle = MakeOfflineBattleCircle("SkillSlot" + (i + 1), positions[i], 68f, false, false,
                     skill == null ? null : (Action)(() => OfflineBattleAction(true, skill)));
                 if (skill != null)
@@ -2267,48 +2326,23 @@ namespace IOSVN.TuTien.Core
 
         private void AddOfflineInventory(string itemId, int quantity)
         {
-            if (quantity <= 0 || offlineProgress?.items == null) return;
+            if (quantity <= 0 || string.IsNullOrEmpty(itemId) || offlineProgress?.items == null) return;
             foreach (var stack in offlineProgress.items)
-                if (stack.id == itemId) { stack.quantity += quantity; return; }
+                if (stack?.id == itemId) { stack.quantity = (int)Math.Min(int.MaxValue, (long)Mathf.Max(0,stack.quantity) + quantity); return; }
             offlineProgress.items.Add(new OfflineInventoryStack { id = itemId, quantity = quantity });
         }
 
         private bool RemoveOfflineInventory(string itemId, int quantity)
         {
+            if (quantity <= 0 || string.IsNullOrEmpty(itemId)) return false;
             foreach (var stack in offlineProgress?.items ?? new List<OfflineInventoryStack>())
             {
-                if (stack.id != itemId || stack.quantity < quantity) continue;
+                if (stack?.id != itemId || stack.quantity < quantity || (stack.quantity == quantity && IsOfflineWearing(itemId))) continue;
                 stack.quantity -= quantity;
                 if (stack.quantity <= 0) offlineProgress.items.Remove(stack);
                 return true;
             }
             return false;
-        }
-
-        private void ShowOfflineInventory()
-        {
-            if (offlineInventoryRoot != null) { Destroy(offlineInventoryRoot); offlineInventoryRoot = null; return; }
-            offlineInventoryRoot = PanelObject("OfflineInventoryOverlay", content.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0, 0, 0, .76f));
-            var card = PanelObject("InventoryCard", offlineInventoryRoot.transform, new Vector2(.20f, .12f), new Vector2(.80f, .88f), Vector2.zero, Vector2.zero, new Color32(23, 29, 36, 255));
-            ChildText(card.transform, "InventoryTitle", 26, Gold, TextAnchor.MiddleLeft, new Vector2(.05f, .87f), new Vector2(.78f, .98f)).text = "TÚI ĐỒ NGOẠI TUYẾN";
-            ChildText(card.transform, "InventoryCount", 16, Muted, TextAnchor.MiddleRight, new Vector2(.66f, .87f), new Vector2(.94f, .98f)).text = $"{OfflineInventoryCount()} vật phẩm";
-            var shown = 0;
-            foreach (var stack in offlineProgress.items)
-            {
-                if (shown >= 7) break;
-                var item = FindOfflineItem(stack.id);
-                var y1 = .82f - shown * .105f;
-                var row = PanelObject("InventoryItem_" + stack.id, card.transform, new Vector2(.04f, y1 - .09f), new Vector2(.96f, y1), Vector2.zero, Vector2.zero, new Color32(36, 43, 50, 255));
-                var icon = new GameObject("ItemPixel", typeof(RectTransform), typeof(Image)); icon.transform.SetParent(row.transform, false);
-                Place(icon.GetComponent<RectTransform>(), new Vector2(.025f, .10f), new Vector2(.13f, .90f));
-                var sprite = LoadPixelIcon("PixelArt/Items/" + stack.id);
-                icon.GetComponent<Image>().sprite = sprite; icon.GetComponent<Image>().preserveAspect = true;
-                ChildText(row.transform, "ItemName", 17, Cream, TextAnchor.MiddleLeft, new Vector2(.16f, .12f), new Vector2(.76f, .88f)).text = item?.name ?? stack.id;
-                ChildText(row.transform, "ItemQuantity", 17, Gold, TextAnchor.MiddleRight, new Vector2(.77f, .12f), new Vector2(.96f, .88f)).text = "× " + stack.quantity;
-                shown++;
-            }
-            if (shown == 0) ChildText(card.transform, "EmptyInventory", 18, Muted, TextAnchor.MiddleCenter, new Vector2(.08f, .40f), new Vector2(.92f, .60f)).text = "Túi đồ đang trống.";
-            Button("ĐÓNG", new Vector2(.35f, .04f), new Vector2(.65f, .13f), Gold, ShowOfflineInventory, card.transform);
         }
 
         private void StartOfflineHunt(WorldMapPoint point)
@@ -2317,10 +2351,27 @@ namespace IOSVN.TuTien.Core
             activeRoamingMonster = selectedRoamingMonster != null && selectedRoamingMonster.point == point ? selectedRoamingMonster : null;
             var monster = FindOfflineMonster(point?.monsterId);
             var loc = point?.town?.name ?? offlineHuntCatalog?.sourceMapName;
-            StartOfflineBattleWithMonster(monster, loc);
+            var provinceId = point?.town?.mapId ?? explorationMap?.id ?? offlineHuntCatalog?.sourceMapId;
+            StartOfflineBattleWithMonster(monster, loc, provinceId, point?.kind == WorldPointKind.Dungeon);
         }
 
-        private void StartOfflineBattleWithMonster(OfflineMonsterData monster, string locationName)
+        private void ApplyOfflineArtDepth(Rect bounds, Vector2 player, Vector2 enemy, float distance)
+        {
+            var a = VlkBattlePresentation.SizeAtDepth(VlkBattlePresentation.Role.Hero, player.y, bounds.height, bounds.height, offlinePlayerFighter.sizeDelta.y);
+            var b = VlkBattlePresentation.SizeAtDepth(offlineMonsterArtRole, enemy.y, bounds.height, bounds.height, offlineMonsterFighter.sizeDelta.y);
+            var lookX = offlineActionRunning && offlinePropTarget != null && offlinePropTarget.Intact
+                ? offlinePropTarget.Center.x : enemy.x;
+            offlinePlayerFighter.localScale = new Vector3(lookX > player.x ? -a : a, a, 1);
+            if (offlineBossArt == null)
+                offlineMonsterFighter.localScale = new Vector3(player.x < enemy.x ? -b : b, b, 1);
+            else
+                offlineBossArt.Show(Time.time, offlineNextEnemyAttackTime - Time.time,
+                    !offlineActionRunning && distance < 178f && Time.time >= offlineEnemyStunnedUntil, player.x < enemy.x, b);
+            VlkBattlePresentation.OrderFeet(offlinePlayerFighter, player.y, offlineMonsterFighter, enemy.y);
+            offlineLivingArena?.Track(player, Vector2.zero, bounds.size);
+        }
+
+        private void StartOfflineBattleWithMonster(OfflineMonsterData monster, string locationName, string provinceId, bool cave = false)
         {
             if (offlineBattleRoot != null || offlineActionRunning) return;
             activeOfflineMonster = monster;
@@ -2340,26 +2391,39 @@ namespace IOSVN.TuTien.Core
             PrepareOfflineBattleSkills();
             if (worldView != null) worldView.gameObject.SetActive(false);
             if (explorationMapRoot != null) explorationMapRoot.SetActive(false);
-            if (offlineInventoryRoot != null) { Destroy(offlineInventoryRoot); offlineInventoryRoot = null; }
+            CloseOfflineInventory();
             ClearContent();
 
             offlineBattleRoot = PanelObject("OfflinePixelBattle", content.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, Color.clear);
             offlineBattleRoot.GetComponent<Image>().raycastTarget = false;
             var ground = new GameObject("PixelArena", typeof(RectTransform), typeof(RawImage)); ground.transform.SetParent(offlineBattleRoot.transform, false);
             Place(ground.GetComponent<RectTransform>(), Vector2.zero, Vector2.one);
-            offlineBattleTexture = BuildOfflineBattleGround(activeOfflineMonster);
-            ground.GetComponent<RawImage>().texture = offlineBattleTexture;
-            ground.GetComponent<RawImage>().raycastTarget = false;
+            var importedGround = VlkOfflineBattleArt.Load(provinceId, cave, ground);
+            offlineBattleTexture = importedGround == null ? BuildOfflineBattleGround(activeOfflineMonster) : null;
+            var groundImage = ground.GetComponent<RawImage>();
+            groundImage.texture = importedGround ?? offlineBattleTexture;
+            groundImage.raycastTarget = false;
+            offlineLivingArena = VlkLivingArena.Attach(groundImage);
+            if (VlkOfflineBattleArt.PreferredResourceKey(provinceId, cave) != null)
+                ground.AddComponent<VlkHuntGroundCrop>().Bind(groundImage);
             PanelObject("BattleShade", offlineBattleRoot.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0, 0, 0, .20f));
+            PlaceOfflineArenaProps(offlineBattleRoot.GetComponent<RectTransform>(), provinceId, cave);
+            offlineThanhChauFx = offlinePreview && VlkThanhChauFx.Supports(provinceId, cave)
+                ? VlkThanhChauFx.Attach(offlineBattleRoot.GetComponent<RectTransform>())
+                : null;
 
-            var header = PanelObject("BossBattleHud", offlineBattleRoot.transform, new Vector2(.225f, .835f), new Vector2(.775f, .98f), Vector2.zero, Vector2.zero, new Color32(15, 20, 24, 235));
+            var header = PanelObject("BossBattleHud", offlineBattleRoot.transform, new Vector2(.278f, .855f), new Vector2(.722f, .98f), Vector2.zero, Vector2.zero, Color.clear);
+            header.GetComponent<Image>().raycastTarget = false;
+            VlkCombatHudSkin.Plate(header.GetComponent<RectTransform>(), VlkCombatHudSkin.Bronze);
             ChildText(header.transform, "EnemyName", 26, Cream, TextAnchor.MiddleCenter, new Vector2(.05f, .52f), new Vector2(.95f, .96f)).text = activeOfflineMonster.name;
-            offlineMonsterHealthFill = MakeBattleHealthBar(header.transform, new Vector2(.05f, .14f), new Vector2(.95f, .47f), new Color32(206, 72, 63, 255));
+            offlineMonsterHealthFill = MakeBattleHealthBar(header.transform, new Vector2(.05f, .14f), new Vector2(.95f, .47f), VlkCombatHudSkin.Health);
             ChildText(offlineBattleRoot.transform, "BattleLocation", 20, Gold, TextAnchor.MiddleLeft, new Vector2(.025f, .89f), new Vector2(.215f, .975f)).text = "PVE  ·  " + (locationName ?? offlineHuntCatalog?.sourceMapName ?? "Đông Hoang");
-            var playerHud = PanelObject("PlayerBattleHud", offlineBattleRoot.transform, new Vector2(.015f, .225f), new Vector2(.345f, .365f), Vector2.zero, Vector2.zero, new Color32(15, 24, 28, 237));
+            var playerHud = PanelObject("PlayerBattleHud", offlineBattleRoot.transform, new Vector2(.015f, .225f), new Vector2(.345f, .365f), Vector2.zero, Vector2.zero, Color.clear);
+            playerHud.GetComponent<Image>().raycastTarget = false;
+            VlkCombatHudSkin.Plate(playerHud.GetComponent<RectTransform>(), VlkCombatHudSkin.Jade);
             offlinePlayerVitals = ChildText(playerHud.transform, "PlayerVitals", 20, Cream, TextAnchor.MiddleLeft, new Vector2(.04f, .69f), new Vector2(.96f, .98f));
-            offlinePlayerHealthFill = MakeBattleHealthBar(playerHud.transform, new Vector2(.04f, .40f), new Vector2(.96f, .65f), new Color32(73, 190, 111, 255));
-            offlinePlayerManaFill = MakeBattleHealthBar(playerHud.transform, new Vector2(.04f, .10f), new Vector2(.96f, .35f), new Color32(66, 152, 220, 255));
+            offlinePlayerHealthFill = MakeBattleHealthBar(playerHud.transform, new Vector2(.04f, .40f), new Vector2(.96f, .65f), VlkCombatHudSkin.Health);
+            offlinePlayerManaFill = MakeBattleHealthBar(playerHud.transform, new Vector2(.04f, .10f), new Vector2(.96f, .35f), VlkCombatHudSkin.Energy);
 
             var cultivatorFrames = PixelCreatureArt.Frames("player_cultivator");
             offlinePlayerFighter = MakeBattleFighter("PixelCultivator", cultivatorFrames != null ? cultivatorFrames[0] : CreateCultivatorSprite(offlinePreviewState != null && offlinePreviewState.player != null ? offlinePreviewState.player.appearanceColors : null), new Vector2(.28f, .48f), new Vector2(114, 172));
@@ -2378,9 +2442,25 @@ namespace IOSVN.TuTien.Core
                 weaponImage.preserveAspect = true;
                 weaponImage.raycastTarget = false;
             }
-            offlineMonsterImage = MakeBattleFighterImage("PixelMonster", LoadPixelIcon("CombatPixel/Monsters/" + activeOfflineMonster.id), new Vector2(.70f, .49f), new Vector2(190, 190), out offlineMonsterFighter);
+            var bossLook = VlkOfflineBossArt.Select(activeOfflineMonster.id, provinceId, cave);
+            var bossSprite = VlkOfflineBossArt.Load(bossLook);
+            var fauna = VlkHuntFauna.Find(provinceId, activeOfflineMonster.id, cave);
+            var monsterSize = bossSprite != null ? VlkOfflineBossArt.Size(bossLook)
+                : fauna != null ? VlkHuntFauna.AppearanceSize(activeOfflineMonster.id) : new Vector2(190, 190);
+            offlineMonsterImage = MakeBattleFighterImage("PixelMonster", bossSprite ?? fauna ?? LoadPixelIcon("CombatPixel/Monsters/" + activeOfflineMonster.id),
+                new Vector2(.70f, .49f), monsterSize, out offlineMonsterFighter);
             if (offlineMonsterImage.sprite == null) offlineMonsterImage.sprite = AtlasPixelSprite("Y");
-            offlineMonsterImage.gameObject.AddComponent<PixelCreatureAnimator>().SetMonster(activeOfflineMonster.id);
+            offlineBossArt = bossSprite == null ? null : new VlkOfflineBossArt(offlineMonsterFighter, bossLook);
+            offlineMonsterArtRole = cave || bossSprite != null || activeOfflineMonster.worldBoss ? VlkBattlePresentation.Role.Boss
+                : monsterSize.x >= 190f ? VlkBattlePresentation.Role.Beast : VlkBattlePresentation.Role.Small;
+            VlkOfflineContactShadow.Attach(offlinePlayerFighter);
+            VlkOfflineContactShadow.Attach(offlineMonsterFighter);
+            if (offlineBossArt == null)
+            {
+                var pose = offlineMonsterImage.gameObject.AddComponent<PixelCreatureAnimator>();
+                if (fauna != null) pose.SetPaintedHuntMonster(fauna, activeOfflineMonster.id);
+                else pose.SetMonster(activeOfflineMonster.id);
+            }
             offlineBattleTitle = ChildText(offlineBattleRoot.transform, "EnemyCaption", 23, Cream, TextAnchor.MiddleCenter, new Vector2(.54f, .35f), new Vector2(.86f, .42f));
             offlineBattleTitle.text = activeOfflineMonster.name;
             offlineBattleMessage = ChildText(offlineBattleRoot.transform, "CombatLog", 21, new Color32(255, 228, 169, 255), TextAnchor.MiddleCenter, new Vector2(.29f, .27f), new Vector2(.71f, .34f));
@@ -2391,12 +2471,16 @@ namespace IOSVN.TuTien.Core
             BattleMoveButton("↓", new Vector2(.105f, .055f), new Vector2(.175f, .125f), Vector2.down);
             BattleMoveButton("→", new Vector2(.175f, .055f), new Vector2(.245f, .125f), Vector2.right);
             BuildOfflineCombatControls();
+            offlineBattleInput.Reset();
+            offlineAutoButton = Button("Tự đánh: Tắt", new Vector2(.275f, .065f), new Vector2(.455f, .145f), Panel, ToggleOfflineBattleAuto, offlineBattleRoot.transform);
             offlineLeaveButton = Button("RÚT LUI", new Vector2(.82f, .86f), new Vector2(.975f, .955f), Panel, FinishOfflineBattle, offlineBattleRoot.transform);
             offlineNextEnemyAttackTime = Time.time + 1.1f;
             offlineNextPlayerAttackTime = Time.time + .65f;
             offlineBattleMotionTime = 0f;
-            offlineBattleMoveInput = Vector2.zero;
             offlinePlayerBattlePosition = offlinePlayerFighter.localPosition;
+            var artBounds = offlineBattleRoot.GetComponent<RectTransform>().rect;
+            ApplyOfflineArtDepth(artBounds, offlinePlayerFighter.localPosition, offlineMonsterFighter.localPosition,
+                Vector2.Distance(offlinePlayerFighter.localPosition, offlineMonsterFighter.localPosition));
             ShowOfflineBattleVitals();
         }
 
@@ -2407,8 +2491,12 @@ namespace IOSVN.TuTien.Core
 
         private Image MakeBattleHealthBar(Transform parent, Vector2 min, Vector2 max, Color color)
         {
-            var frame = PanelObject("HealthTrack", parent, min, max, Vector2.zero, Vector2.zero, new Color32(36, 39, 39, 255));
-            var fill = PanelObject("HealthFill", frame.transform, Vector2.zero, Vector2.one, new Vector2(2, 2), new Vector2(-2, -2), color).GetComponent<Image>();
+            var frame = PanelObject("HealthTrack", parent, min, max, Vector2.zero, Vector2.zero, new Color32(11, 24, 25, 255));
+            ModernSurface(frame.GetComponent<RectTransform>(), new Color32(11, 24, 25, 255), 5f, VlkCombatHudSkin.Bronze);
+            var fill = PanelObject("HealthFill", frame.transform, Vector2.zero, Vector2.one, new Vector2(3, 3), new Vector2(-3, -3), Color.white).GetComponent<Image>();
+            fill.raycastTarget = false;
+            fill.sprite = InkUi.White;
+            UiGradient.Apply(fill, Color.Lerp(color, Color.white, .18f), color);
             fill.type = Image.Type.Filled; fill.fillMethod = Image.FillMethod.Horizontal; fill.fillOrigin = (int)Image.OriginHorizontal.Left;
             return fill;
         }
@@ -2422,7 +2510,7 @@ namespace IOSVN.TuTien.Core
         private Image MakeBattleFighterImage(string name, Sprite sprite, Vector2 anchor, Vector2 size, out RectTransform rect)
         {
             var obj = new GameObject(name, typeof(RectTransform), typeof(Image)); obj.transform.SetParent(offlineBattleRoot.transform, false);
-            rect = obj.GetComponent<RectTransform>(); rect.anchorMin = rect.anchorMax = anchor; rect.sizeDelta = size;
+            rect = obj.GetComponent<RectTransform>(); rect.anchorMin = rect.anchorMax = anchor; rect.pivot = new Vector2(.5f, 0f); rect.sizeDelta = size;
             var image = obj.GetComponent<Image>(); image.sprite = sprite; image.preserveAspect = true; image.raycastTarget = false;
             return image;
         }
@@ -2473,30 +2561,32 @@ namespace IOSVN.TuTien.Core
             if (offlineMonsterHealthFill != null) offlineMonsterHealthFill.fillAmount = Mathf.Clamp01(offlineBattleMonsterHp / (float)OfflineMonsterBattleMaxHp(activeOfflineMonster));
         }
 
-        private int OfflineMonsterBattleMaxHp(OfflineMonsterData monster)
-        {
-            var health = Mathf.Max(110f, monster == null ? 110f : monster.hp * .42f);
-            if (monster?.worldBoss == true) health *= 2f;
-            return Mathf.Clamp(Mathf.RoundToInt(health), 110, 18000);
-        }
+        private int OfflineMonsterBattleMaxHp(OfflineMonsterData monster) =>
+            VlkOfflineBalance.MonsterHealth(monster?.realm ?? 0, monster?.hp ?? 0, monster?.worldBoss == true);
 
         private int OfflineMonsterAttackDamage(OfflineMonsterData monster)
         {
             var damage = 13 + Mathf.Clamp(Mathf.RoundToInt((monster?.atk ?? 25) * .08f), 0, 110);
-            return damage + UnityEngine.Random.Range(0, 7);
+            return Mathf.Max(2, damage + UnityEngine.Random.Range(0, 7) - OfflineGearDefense());
         }
 
-        private void OfflineBattleAction(bool skill, OfflineSkillData selected = null)
+        private void OfflineBattleAction(bool skill, OfflineSkillData selected = null, bool allowPropTarget = true)
         {
             if (offlineActionRunning || offlineBattleOver) return;
             if (skill && offlineBattleEnergy <= 0) { offlineBattleMessage.text = "Linh lực đã cạn · đánh thường để tiếp tục."; return; }
             if (skill)
             {
-                activeOfflineSkill = selected ?? activeOfflineSkill;
-                if (activeOfflineSkill != null && offlineSkillReadyAt.TryGetValue(activeOfflineSkill.id, out var readyAt) && Time.time < readyAt) return;
+                var equipped = selected ?? activeOfflineSkill;
+                if (equipped == null || !offlineBattleSkills.Contains(equipped)) return;
+                if (offlineSkillReadyAt.TryGetValue(equipped.id, out var readyAt) && Time.time < readyAt) return;
+                activeOfflineSkill = equipped;
+            }
+            if (allowPropTarget && skill && offlinePropTarget != null && offlinePropTarget.Intact)
+            {
+                if (TryCastOfflinePropSkill(activeOfflineSkill)) return;
             }
             var range = Vector2.Distance(offlinePlayerFighter.localPosition, offlineMonsterFighter.localPosition);
-            if (range > 250f) { offlineBattleMessage.text = "Đang áp sát yêu thú..."; return; }
+            if (range > 250f) { offlineBattleMessage.text = "Ngoài tầm đánh. Tiến lại gần yêu thú."; return; }
             if (Time.time < offlineNextPlayerAttackTime) return;
             offlineActionRunning = true;
             offlineNextPlayerAttackTime = Time.time + (skill ? 1.25f : .90f);
@@ -2522,7 +2612,7 @@ namespace IOSVN.TuTien.Core
             }
             offlinePlayerFighter.anchoredPosition = playerHome + direction;
             if (skill) offlineMonsterImage.color = new Color32(255, 184, 102, 255);
-            var rawDamage = (skill ? 88 : 51) + offlineProgress.realmIndex * (skill ? 15 : 9);
+            var rawDamage = skill ? 88 + offlineProgress.realmIndex * 15 : VlkOfflineBalance.Strike(offlineProgress.realmIndex);
             if (skill)
             {
                 var kind = activeOfflineSkill?.kind ?? "atk";
@@ -2531,7 +2621,8 @@ namespace IOSVN.TuTien.Core
                 if (kind == "stun") offlineEnemyStunnedUntil = Time.time + 1.8f;
                 if (kind == "heal") offlineProgress.hp = Mathf.Min(OfflinePlayerMaxHp(), offlineProgress.hp + Mathf.Max(28, rawDamage / 2));
             }
-            var damage = Mathf.Max(18, rawDamage - Mathf.Clamp(activeOfflineMonster.def / 12, 0, 180));
+            var armor = VlkOfflineBalance.MonsterArmor(activeOfflineMonster.realm, activeOfflineMonster.def);
+            var damage = Mathf.Max(18, rawDamage - armor + OfflineGearAttack());
             if (skill && activeOfflineSkill?.kind == "dot") damage += Mathf.Max(8, damage / 5);
             offlineBattleMonsterHp = Mathf.Max(0, offlineBattleMonsterHp - damage);
             offlineMonsterImage.GetComponent<PixelCreatureAnimator>()?.Hit();
@@ -2548,8 +2639,10 @@ namespace IOSVN.TuTien.Core
             if (offlineBattleMonsterHp <= 0)
             {
                 offlineBattleOver = true;
+                offlineBossArt?.Clear();
                 offlineProgress.kills++;
-                offlineProgress.stones += 300 + activeOfflineMonster.realm * 45;
+                var earnedStones = VlkOfflineBalance.RewardStones(activeOfflineMonster.realm);
+                offlineProgress.stones += earnedStones;
                 GrantOfflineExperience(activeOfflineMonster);
                 if (activeRoamingMonster != null)
                 {
@@ -2569,7 +2662,7 @@ namespace IOSVN.TuTien.Core
                     icon.GetComponent<Image>().sprite = LoadPixelIcon("PixelArt/Items/" + drop.Key); icon.GetComponent<Image>().preserveAspect = true;
                 }
                 offlineBattleTitle.text = "CHIẾN THẮNG  ·  " + activeOfflineMonster.name;
-                offlineBattleMessage.text += "\nRƠI ĐỒ  ·  " + string.Join("   ·   ", description);
+                offlineBattleMessage.text += $"\n+{earnedStones:N0} linh thạch  ·  " + string.Join("   ·   ", description);
                 SetOfflineButtonLabel(offlineLeaveButton, "NHẶT ĐỒ  ·  VỀ MAP");
                 SaveOfflineProgress();
                 ShowOfflineBattleVitals();
@@ -2586,8 +2679,15 @@ namespace IOSVN.TuTien.Core
             offlineActionRunning = false;
         }
 
-        private IEnumerator AnimateOfflineSwordEffect(bool skill)
+        private IEnumerator AnimateOfflineSwordEffect(bool skill, Vector2? target = null)
         {
+            if (offlineThanhChauFx != null)
+            {
+                var affinity = skill ? BattleFx.ElementOfSkill(activeOfflineSkill?.name, "moc") : "kim";
+                offlineThanhChauFx.PlayPlayer(skill, activeOfflineSkill?.kind, affinity,
+                    offlinePlayerFighter.localPosition, offlineMonsterFighter.localPosition);
+                yield break;
+            }
             var effectObject = new GameObject("AnimatedPixelSwordQi", typeof(RectTransform), typeof(Image));
             effectObject.transform.SetParent(offlineBattleRoot.transform, false);
             var rect = effectObject.GetComponent<RectTransform>();
@@ -2601,7 +2701,7 @@ namespace IOSVN.TuTien.Core
             image.sprite = PixelSkillArt.Frames(artId, artName, combatRole, offlineProgress.realmIndex >= 11)[0];
             PixelSkillArt.Animate(image, artId, artName, combatRole, offlineProgress.realmIndex >= 11);
             var start = (Vector2)offlinePlayerFighter.localPosition;
-            var end = (Vector2)offlineMonsterFighter.localPosition;
+            var end = target ?? (Vector2)offlineMonsterFighter.localPosition;
             var duration = skill ? .29f : .20f;
             for (var t = 0f; t < duration; t += Time.deltaTime)
             {
@@ -2617,6 +2717,11 @@ namespace IOSVN.TuTien.Core
         private IEnumerator AnimateOfflineMonsterEffect()
         {
             if (offlineBattleRoot == null || activeOfflineMonster == null) yield break;
+            if (offlineThanhChauFx != null)
+            {
+                offlineThanhChauFx.PlayCounter(offlineMonsterFighter.localPosition, offlinePlayerFighter.localPosition);
+                yield break;
+            }
             var effect = new GameObject("MonsterElementPixelSkill", typeof(RectTransform), typeof(Image));
             effect.transform.SetParent(offlineBattleRoot.transform, false);
             var rect = effect.GetComponent<RectTransform>();
@@ -2686,22 +2791,32 @@ namespace IOSVN.TuTien.Core
         private void FinishOfflineBattle()
         {
             if (offlineActionRunning) return;
+            if (offlineBattleOver && offlineBattleMonsterHp <= 0)
+                foreach (var prop in offlineArenaProps)
+                    TakeOfflinePropLoot(prop, false);
+            Array.Clear(offlineArenaProps, 0, offlineArenaProps.Length);
+            offlinePropTarget = null;
+            if (offlineThanhChauFx != null) offlineThanhChauFx.Retire();
             if (offlineBattleRoot != null) Destroy(offlineBattleRoot);
             if (offlineBattleTexture != null) Destroy(offlineBattleTexture);
             offlineBattleTexture = null;
+            offlineBossArt = null;
             offlineBattleRoot = null; activeOfflineMonster = null; offlineLeaveButton = null;
+            offlineThanhChauFx = null;
+            offlineLivingArena = null;
             activeRoamingMonster = null;
             offlineBattleOver = false; offlineActionRunning = false;
             offlinePlayerVitals = null; offlinePlayerManaFill = null; offlinePlayerHealthFill = null; offlineMonsterHealthFill = null;
             offlineSkillCooldownLabels.Clear(); offlineSkillCircleButtons.Clear(); offlineItemCountLabels.Clear();
-            offlineBattleMoveInput = Vector2.zero;
+            offlineAutoButton = null;
+            offlineBattleInput.Reset();
             SaveOfflineProgress();
             if (hub.IsObject && hub["player"].IsObject)
             {
                 hub["player"].Set("hp", offlineProgress.hp);
                 hub["player"].Set("maxHp", OfflinePlayerMaxHp());
                 hub["player"].Set("stones", offlineProgress.stones);
-                hub["player"].Set("ascended", offlineProgress.realmIndex >= 11);
+                hub["player"].Set("ascended", VlkOfflineProgression.IsAscended(offlineProgress.realmIndex));
                 hub["realm"].Set("index", offlineProgress.realmIndex);
                 hub["realm"].Set("name", OfflineRealmName(offlineProgress.realmIndex));
             }
@@ -2717,14 +2832,14 @@ namespace IOSVN.TuTien.Core
 
         private void RenderWorldAtlas(GameState state)
         {
-            if (atlasMapRoot != null) Destroy(atlasMapRoot);
+            if (atlasMapRoot != null) { atlasMapRoot.SetActive(false); Destroy(atlasMapRoot); }
             ClearContent();
-            statusMin = new Vector2(0.39f, 0.008f); statusMax = new Vector2(0.61f, 0.048f);
+            statusMin = new Vector2(.025f, .008f); statusMax = new Vector2(.53f, .053f);
 
-            atlasMapRoot = PanelObject("AtlasFullscreenRoot", backgroundRoot, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, Color.clear);
+            atlasMapRoot = PanelObject("AtlasFullscreenRoot", backgroundRoot, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color32(15, 27, 30, 255));
             atlasMapRoot.transform.SetAsFirstSibling();
             atlasMapRoot.GetComponent<Image>().raycastTarget = false;
-            var viewport = PanelObject("AtlasViewport", atlasMapRoot.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, Color.clear);
+            var viewport = PanelObject("AtlasViewport", atlasMapRoot.transform, new Vector2(.015f, .144f), new Vector2(.985f, .872f), Vector2.zero, Vector2.zero, Color.clear);
             viewport.GetComponent<Image>().raycastTarget = true;
             viewport.AddComponent<RectMask2D>();
             var layer = PanelObject("AtlasLayer", viewport.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, Color.white);
@@ -2733,37 +2848,36 @@ namespace IOSVN.TuTien.Core
             atlasLayer.localScale = Vector3.one * atlasZoom;
             atlasMapGesture = viewport.AddComponent<AtlasMapGesture>();
             atlasMapGesture.Initialize(viewport.GetComponent<RectTransform>(), layer.GetComponent<RectTransform>());
-            Canvas.ForceUpdateCanvases();
-            atlasMapGesture.ApplyZoom(atlasZoom);
-            atlasMapGesture.ResetView();
 
             var art = new GameObject("AtlasPainting", typeof(RectTransform), typeof(RawImage));
             art.transform.SetParent(atlasLayer, false);
             Place(art.GetComponent<RectTransform>(), Vector2.zero, Vector2.one);
             var atlas = art.GetComponent<RawImage>();
             var atlasWorld = WorldMapData.LoadWorld(atlasImmortalRealm ? "world_tien" : "world_pham");
-            activePaintingId = atlasWorld?.id;
+            var sheet = Resources.Load<Texture2D>(atlasImmortalRealm ? "Brand/VLKAtlasTien" : "Brand/VLKAtlasPham");
             var fit = layer.AddComponent<AspectRatioFitter>();
             fit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
             fit.aspectRatio = atlasWorld == null || atlasWorld.h <= 0 ? 1.6f : atlasWorld.w / (float)atlasWorld.h;
-            atlas.texture = atlasWorld == null ? null : GetPainting(atlasWorld.id);
-            atlas.uvRect = ProvinceWorld.TextureUv(atlas.texture, fit.aspectRatio);
+            atlas.texture = sheet ?? (atlasWorld == null ? null : GetPainting(atlasWorld.id));
+            atlas.uvRect = sheet != null ? new Rect(0, 0, 1, 1) : ProvinceWorld.TextureUv(atlas.texture, fit.aspectRatio);
             atlas.color = atlas.texture == null ? new Color32(154, 126, 82, 255) : Color.white;
             atlas.raycastTarget = false;
+            Canvas.ForceUpdateCanvases();
+            atlasMapGesture.ApplyZoom(atlasZoom);
+            if (atlasZoom <= 1f) atlasMapGesture.ResetView();
 
             var maps = AtlasMaps(atlasImmortalRealm);
             var towns = AtlasTowns(atlasImmortalRealm);
             foreach (var map in maps) AddAtlasRegionLabel(map, towns);
-            AddAtlasLandmark("THIÊN SƠN", new Vector2(0.50f, 0.88f));
 
             foreach (var town in towns)
             {
-                var point = AtlasPosition(town, towns);
+                var point = AtlasPosition(town, towns, sheet == null ? null : atlasWorld);
                 if (atlasShowTowns)
                 {
                     var current = state.town?.id == town.id;
                     AddAtlasMarker("Town_" + town.id, point, "T", current ? Gold : Color.white,
-                        current ? 29 : 22, () => SelectAtlasTown(state, town, "town", null), town.name,
+                        current ? 36 : 27, () => SelectAtlasTown(state, town, "town", null), town.name,
                         current || (atlasSelectedTown?.id == town.id && atlasSelectionKind == "town"));
                 }
                 if (atlasShowDungeons)
@@ -2774,7 +2888,7 @@ namespace IOSVN.TuTien.Core
                         if (dungeon.townId != town.id) continue;
                         var caveAngle = caveIndex * Mathf.PI * 2f / 5f - Mathf.PI * .5f;
                         var offset = new Vector2(Mathf.Cos(caveAngle) * .046f, Mathf.Sin(caveAngle) * .044f);
-                        AddAtlasMarker("Cave_" + dungeon.id, ClampAtlasPosition(point + offset), "D", Color.white, 18,
+                        AddAtlasMarker("Cave_" + dungeon.id, ClampAtlasPosition(point + offset), "D", Color.white, 24,
                             () => SelectAtlasTown(state, town, "dungeon", dungeon), dungeon.name,
                             atlasSelectedDungeon?.id == dungeon.id && atlasSelectionKind == "dungeon");
                         caveIndex++;
@@ -2799,7 +2913,7 @@ namespace IOSVN.TuTien.Core
                         var town = regionTowns[townIndex];
                         var point = AtlasMonsterFieldPosition(map, field, fieldCount);
                         var fieldNumber = field + 1;
-                        AddAtlasMarker("MonsterField_" + map.id + "_" + field, point, "Y", Color.white, 21,
+                        AddAtlasMarker("MonsterField_" + map.id + "_" + field, point, "Y", Color.white, 25,
                             () => SelectAtlasMonsterField(state, town, localField, localFieldCount, fieldNumber), "Bãi quái " + fieldNumber,
                             atlasSelectionKind == "monsters" && atlasSelectedTown?.mapId == map.id && atlasSelectedMonsterFieldLabel == fieldNumber);
                     }
@@ -2819,6 +2933,7 @@ namespace IOSVN.TuTien.Core
             if (atlasInfoExpanded && atlasSelectedTown != null)
             {
                 var info = PanelObject("AtlasSelectionPanel", content.transform, new Vector2(0.015f, 0.055f), new Vector2(0.34f, 0.30f), Vector2.zero, Vector2.zero, new Color32(15, 20, 27, 250));
+                ModernSurface(info.GetComponent<RectTransform>(), new Color32(15, 27, 30, 248), 14f, new Color32(181, 148, 88, 235), true);
                 Label(AtlasSelectionText(state), 17, Cream, TextAnchor.UpperLeft, new Vector2(0.06f, 0.32f), new Vector2(0.94f, 0.91f), info.transform);
                 Button("×", new Vector2(0.86f, 0.82f), new Vector2(0.97f, 0.98f), Panel, () => { atlasInfoExpanded = false; RenderWorldAtlas(state); }, info.transform);
                 if (atlasSelectionKind == "dungeon" && atlasSelectedDungeon != null)
@@ -2848,6 +2963,7 @@ namespace IOSVN.TuTien.Core
             var caveCount = CountAtlasDungeons(towns);
             var monsterZoneCount = CountAtlasMonsterZones(towns);
             var top = PanelObject("AtlasTopBar", content.transform, new Vector2(0.008f, 0.91f), new Vector2(0.992f, 0.99f), Vector2.zero, Vector2.zero, new Color32(15, 20, 27, 255));
+            ModernSurface(top.GetComponent<RectTransform>(), new Color32(19, 34, 36, 255), 14f, new Color32(181, 148, 88, 235), true);
             Button("×", new Vector2(0.008f, 0.08f), new Vector2(0.065f, 0.92f), Panel, () => ReturnFromWorldAtlas(state), top.transform);
             Label("THIÊN HẠ", 20, Gold, TextAnchor.MiddleCenter, new Vector2(0.07f, 0.08f), new Vector2(0.17f, 0.92f), top.transform);
             Button((atlasShowTowns ? "● " : "○ ") + "Thành " + townCount, new Vector2(0.18f, 0.08f), new Vector2(0.31f, 0.92f), atlasShowTowns ? Panel : Ink,
@@ -2887,9 +3003,13 @@ namespace IOSVN.TuTien.Core
             Button("+", new Vector2(0.955f, 0.045f), new Vector2(0.995f, 0.105f), Panel,
                 () => { if (atlasZoomSlider != null) atlasZoomSlider.value = Mathf.Min(3f, atlasZoomSlider.value + 0.15f); });
 
-            // the summary line sits on a solid plate instead of floating over the busy map
-            PanelObject("AtlasStatusBack", content.transform, new Vector2(0.385f, 0.006f), new Vector2(0.615f, 0.05f), Vector2.zero, Vector2.zero, new Color32(15, 20, 27, 245)).GetComponent<Image>().raycastTarget = false;
-            ShowStatus(atlas.texture == null ? "Thiếu tranh bản đồ trong Resources/Maps." : $"{maps.Length} châu · {townCount} thành · {caveCount} cổ động · {monsterZoneCount} bãi tiểu yêu.");
+            var legend = Anchored("AtlasLegend", content.transform, new Vector2(.025f, .061f), new Vector2(.53f, .114f), Vector2.zero, Vector2.zero);
+            ModernSurface(legend, new Color32(19, 34, 36, 255), 10f, new Color32(122, 106, 73, 190));
+            var key = AnchoredText(legend, "Key", "<color=#F2C87C>T</color> Thành  ·  <color=#C9BAEB>Đ</color> Cổ động  ·  <color=#F28F71>Y</color> Bãi yêu thú",
+                ModernUi.SemiBold, 19, Cream, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(13, 0), new Vector2(-9, 0));
+            key.supportRichText = true;
+            key.resizeTextForBestFit = true; key.resizeTextMinSize = 13; key.resizeTextMaxSize = 19;
+            ShowStatus(atlas.texture == null ? "Chưa có tranh bản đồ." : $"{maps.Length} châu · {townCount} thành · {caveCount} cổ động · {monsterZoneCount} bãi yêu thú.");
         }
 
         private void SelectAtlasTown(GameState state, TownInfo town, string kind, DungeonInfo dungeon)
@@ -2975,19 +3095,17 @@ namespace IOSVN.TuTien.Core
             if (!hasTowns) return;
             var point = AtlasRegionAnchor(map);
             point.y += point.y < .50f ? .105f : -.105f;
-            const float width = .205f;
-            const float halfHeight = .024f;
+            var width = atlasImmortalRealm ? .221f : .275f;
+            const float halfHeight = .021f;
             var tag = PanelObject("Region_" + map.id, atlasLayer, point - new Vector2(width * .5f, halfHeight), point + new Vector2(width * .5f, halfHeight), Vector2.zero, Vector2.zero, new Color32(15, 20, 27, 225));
-            var tagImage = tag.GetComponent<Image>();
-            ModernUi.Fill(tagImage, 10f);
-            tagImage.raycastTarget = false;
-            PixelUiSkin.ApplyFrame(tag);
+            ModernSurface(tag.GetComponent<RectTransform>(), new Color32(27, 40, 39, 240), 7f, new Color32(199, 172, 117, 200));
             var title = ChildText(tag.transform, "ProvinceName", 16, Gold, TextAnchor.MiddleCenter,
                 new Vector2(.03f, 0f), new Vector2(.97f, 1f));
             title.resizeTextForBestFit = true;
             title.resizeTextMinSize = 12;
             title.resizeTextMaxSize = 16;
             title.horizontalOverflow = HorizontalWrapMode.Wrap;
+            title.raycastTarget = false;
             title.text = $"{AtlasRealmNumber(map):00}  {map.provinceName ?? map.name}";
             PixelUiSkin.ApplyTextTreatment(title);
         }
@@ -3012,11 +3130,17 @@ namespace IOSVN.TuTien.Core
                 : glyph == "Y" ? new Color32(244, 125, 91, 255)
                 : new Color32(239, 199, 112, 255);
             ModernUi.Fill(image, Mathf.Max(7f, size * .42f));
-            image.color = color == Gold ? accent : new Color32(16, 22, 28, 246);
+            var highlighted = color == Gold || showCaption;
+            image.color = highlighted ? accent : new Color32(23, 39, 42, 247);
             image.raycastTarget = true;
-            var glyphText = ChildText(marker.transform, "Glyph", Mathf.Clamp(Mathf.RoundToInt(size * .48f), 10, 15),
-                color == Gold ? new Color32(24, 28, 30, 255) : accent, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one);
-            glyphText.text = glyph;
+            var halo = Anchored("SealEdge", marker.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).gameObject.AddComponent<Image>();
+            ModernUi.Ring(halo, Mathf.Max(7f, size * .42f), highlighted ? 2f : 1f);
+            halo.color = highlighted ? new Color32(42, 39, 32, 255) : accent;
+            halo.raycastTarget = false;
+            var glyphText = ChildText(marker.transform, "Glyph", Mathf.Clamp(Mathf.RoundToInt(size * .57f), 12, 20),
+                highlighted ? new Color32(24, 28, 30, 255) : accent, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one);
+            glyphText.raycastTarget = false;
+            glyphText.text = glyph == "D" ? "Đ" : glyph;
             glyphText.fontStyle = FontStyle.Bold;
             var button = marker.AddComponent<Button>();
             button.targetGraphic = image;
@@ -3212,8 +3336,15 @@ namespace IOSVN.TuTien.Core
 
         private static int AtlasRealmNumber(MapInfo map) => map != null && map.ascensionRequired ? AtlasMapOrdinal(map) - 8 : AtlasMapOrdinal(map);
 
-        private Vector2 AtlasPosition(TownInfo town, TownInfo[] towns)
+        private Vector2 AtlasPosition(TownInfo town, TownInfo[] towns, WorldMapData atlasWorld)
         {
+            var meta = atlasWorld != null && town != null ? atlasWorld.Town(town.id) : null;
+            if (meta != null)
+            {
+                var gx = meta.gate != null && meta.gate.Length >= 2 ? meta.gate[0] : meta.x;
+                var gy = meta.gate != null && meta.gate.Length >= 2 ? meta.gate[1] : meta.y;
+                return AtlasTileUv(gx, gy, atlasWorld.w, atlasWorld.h);
+            }
             var map = FindMap(town?.mapId);
             if (town == null || map == null) return new Vector2(.5f, .5f);
             var minX = float.MaxValue; var maxX = float.MinValue; var minY = float.MaxValue; var maxY = float.MinValue;
@@ -3230,6 +3361,9 @@ namespace IOSVN.TuTien.Core
             // offsets stacked every town, cave and hunting ground into one small marker cluster.
             return ClampAtlasPosition(anchor + new Vector2((x - .5f) * .22f, (y - .5f) * .18f));
         }
+
+        private static Vector2 AtlasTileUv(int x, int y, int w, int h) =>
+            new Vector2(Mathf.Clamp01((x + .5f) / w), Mathf.Clamp01(1f - (y + .5f) / h));
 
         private static Vector2 ClampAtlasPosition(Vector2 point) => new Vector2(Mathf.Clamp(point.x, .035f, .965f), Mathf.Clamp(point.y, .075f, .90f));
 
@@ -3472,7 +3606,7 @@ namespace IOSVN.TuTien.Core
                 }
                 if (boss != null)
                 {
-                    StartOfflineBattleWithMonster(boss, "Cổ Động Bí Cảnh");
+                    StartOfflineBattleWithMonster(boss, "Cổ Động Bí Cảnh", null, cave: true);
                     return;
                 }
                 ShowStatus("Bí cảnh ngoại tuyến chưa có dữ liệu quái.");
@@ -3733,12 +3867,21 @@ namespace IOSVN.TuTien.Core
         {
             OfflineMonsterData monster = null;
             var locName = hub.IsObject && hub["town"].IsObject ? hub["town"]["name"].Str() : "Thanh Vân Trấn";
+            string provinceId = null;
+            if (worldData != null && worldView != null && uid != null && worldMonsterActors.TryGetValue(uid, out var actor) && actor != null)
+            {
+                var tile = worldView.TileOf(actor.Pos);
+                provinceId = worldData.RegionAt(tile.x, tile.y)?.id;
+            }
             if (hub.IsObject && hub["worldMonsters"].IsList)
             {
                 foreach (var m in hub["worldMonsters"].Items)
                 {
                     if (m["uid"].Str() == uid)
                     {
+                        var sourceTown = FindOfflineTown(m["townId"].Str());
+                        provinceId = m["mapId"].Str(provinceId ?? sourceTown?.mapId);
+                        locName = sourceTown?.name ?? locName;
                         var mid = m["monsterId"].Str();
                         monster = FindOfflineMonster(mid);
                         if (monster == null)
@@ -3760,11 +3903,9 @@ namespace IOSVN.TuTien.Core
                     }
                 }
             }
-            if (monster == null && offlineHuntCatalog?.monsters != null && offlineHuntCatalog.monsters.Length > 0)
-                monster = offlineHuntCatalog.monsters[0];
             if (monster != null)
             {
-                StartOfflineBattleWithMonster(monster, locName);
+                StartOfflineBattleWithMonster(monster, locName, provinceId ?? worldMapId ?? offlineHuntCatalog?.sourceMapId);
             }
             else
             {
@@ -3898,6 +4039,7 @@ namespace IOSVN.TuTien.Core
             if (authBackdrop != null) { authBackdrop.SetActive(false); Destroy(authBackdrop); authBackdrop = null; }
             status = null;
             statusMin = new Vector2(0.02f, 0.12f); statusMax = new Vector2(0.98f, 0.19f);
+            CloseOfflineInventory();
             if (content == null) return;
             for (var i = content.transform.childCount - 1; i >= 0; i--)
             {

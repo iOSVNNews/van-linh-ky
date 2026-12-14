@@ -165,6 +165,7 @@ namespace IOSVN.TuTien.Core
         private Rig rig;
         private Slot[] slots = new Slot[0];
         private Image weapon, aura, rearScalp;
+        private VlkHeroLacquer heroLacquer;
         private Image auraRing;
         private readonly List<Image> auraMotes = new List<Image>();
         private Color auraTint;
@@ -186,7 +187,11 @@ namespace IOSVN.TuTien.Core
         private Vector2[] poseScale = new Vector2[0];
         private Matrix4x4[] bindWorld, bindInverse;
         private readonly Dictionary<string, Vector2> anchors = new Dictionary<string, Vector2>();
-        private float eyeScale = 1f;
+        private float eyeScale = 1f, eyeWidth = 1f, eyeTilt;
+        private float browWidth = 1f, browTilt;
+        private float noseWidth = 1f, noseHeight = 1f, mouthWidth = 1f, mouthHeight = 1f;
+        private float markScale = 1f;
+        private Vector2 headShape = Vector2.one;
         private float bendHair, bendSkirt, bendSleeve, bendCape;
         private int boneHead = -1, boneHandN = -1, boneBack = -1;
 
@@ -269,6 +274,7 @@ namespace IOSVN.TuTien.Core
             foreach (var s in slots) if (s.Image != null) Kill(s.Image.gameObject);
             if (weapon != null) Kill(weapon.gameObject);
             if (rearScalp != null) Kill(rearScalp.gameObject);
+            heroLacquer = null;
             rig = next;
             var n = rig.BoneNames.Length;
             boneWorld = new Vector2[n]; boneAngle = new float[n]; boneScale = new Vector2[n];
@@ -294,6 +300,16 @@ namespace IOSVN.TuTien.Core
                 var r = image.rectTransform;
                 r.anchorMin = r.anchorMax = new Vector2(.5f, 0f);
                 slots[i] = new Slot { Def = def, Image = image, Flex = image as FlexImage };
+                if (def.Id == "torso")
+                {
+                    var overlay = new GameObject("VanLinhLacquer", typeof(RectTransform), typeof(CanvasRenderer), typeof(VlkHeroLacquer));
+                    overlay.transform.SetParent(r, false);
+                    var part = overlay.GetComponent<RectTransform>();
+                    part.anchorMin = Vector2.zero; part.anchorMax = Vector2.one;
+                    part.offsetMin = part.offsetMax = Vector2.zero;
+                    heroLacquer = overlay.GetComponent<VlkHeroLacquer>();
+                    heroLacquer.raycastTarget = false;
+                }
             }
             weapon = new GameObject("Weapon", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
             weapon.transform.SetParent(layerRoot, false);
@@ -393,24 +409,8 @@ namespace IOSVN.TuTien.Core
                 if (s.Def.Far) tint = new Color(tint.r * .82f, tint.g * .82f, tint.b * .84f, 1f);
                 s.Tint = tint;
             }
-            // face sliders
-            anchors.Clear();
-            Vector2 Face(string k, Vector2 fb) => rig.Face.TryGetValue(k, out var v) ? v : fb;
-            float Slider(string key) => (Mathf.Clamp(look.Int(key, 10), 0, 20) - 10) / 10f;
-            var eye = Face("eye", new Vector2(25, 86));
-            var brow = Face("brow", new Vector2(25, 107));
-            var es = Slider("es") * 6f; var eh = Slider("eh") * 5f; var bh = Slider("bh") * 5f;
-            var nh = Slider("nh") * 4f; var mh = Slider("mh") * 4f;
-            eyeScale = 1f + Slider("ez") * .12f;
-            anchors["eyeL"] = new Vector2(-eye.x - es, eye.y + eh);
-            anchors["eyeR"] = new Vector2(eye.x + es, eye.y + eh);
-            anchors["browL"] = new Vector2(-brow.x - es * .8f, brow.y + eh + bh);
-            anchors["browR"] = new Vector2(brow.x + es * .8f, brow.y + eh + bh);
-            var nose = Face("nose", new Vector2(0, 54));
-            var mouth = Face("mouth", new Vector2(0, 30));
-            anchors["nose"] = new Vector2(nose.x, nose.y + nh);
-            anchors["mouth"] = new Vector2(mouth.x, mouth.y + mh);
-            anchors["mark"] = Face("mark", new Vector2(0, 132));
+            RefreshFaceProportions();
+            if (heroLacquer != null) heroLacquer.SetCostume(Mathf.Clamp(look.Int("to", 0), 0, 5), rig.Gender == "f", TintOf("oc"), TintOf("tc"));
             // weapon
             weaponStyle = Mathf.Clamp(look.Int("wp", 0), 0, 10);
             var equipment = Resources.Load<Texture2D>("Characters/RigEquipment16V1");
@@ -432,6 +432,42 @@ namespace IOSVN.TuTien.Core
             auraTint = HeroSprites.ParseColor(look.Get("auc", "#8fe0ff"), Color.white);
             AnimateAura();
             ApplyColors();
+        }
+
+        // Editing only slider keys can update the next pose without reloading the dressed sprites.
+        internal void RefreshFaceProportions()
+        {
+            if (rig == null || look == null) return;
+            anchors.Clear();
+            Vector2 Face(string k, Vector2 fallback) => rig.Face.TryGetValue(k, out var v) ? v : fallback;
+            float Slider(string key) => (Mathf.Clamp(look.Int(key, 10), 0, 20) - 10) / 10f;
+            headShape = new Vector2(1f + Slider("fw") * .09f, 1f + Slider("fl") * .07f);
+            var eye = Face("eye", new Vector2(25, 86));
+            var brow = Face("brow", new Vector2(25, 107));
+            var es = Slider("es") * 6f;
+            var eh = Slider("eh") * 5f;
+            var bs = Slider("bs") * 5f;
+            var bh = Slider("bh") * 5f;
+            eyeScale = 1f + Slider("ez") * .12f;
+            eyeWidth = 1f + Slider("ex") * .14f;
+            eyeTilt = Slider("et") * 9f;
+            browWidth = 1f + Slider("bw") * .18f;
+            browTilt = Slider("ba") * 12f;
+            anchors["eyeL"] = new Vector2(-eye.x - es, eye.y + eh);
+            anchors["eyeR"] = new Vector2(eye.x + es, eye.y + eh);
+            anchors["browL"] = new Vector2(-brow.x - es * .8f - bs, brow.y + eh + bh);
+            anchors["browR"] = new Vector2(brow.x + es * .8f + bs, brow.y + eh + bh);
+            var nose = Face("nose", new Vector2(0, 54));
+            var mouth = Face("mouth", new Vector2(0, 30));
+            var mark = Face("mark", new Vector2(0, 132));
+            noseWidth = 1f + Slider("nw") * .23f;
+            noseHeight = 1f + Slider("nl") * .18f;
+            mouthWidth = 1f + Slider("mw") * .20f;
+            mouthHeight = 1f + Slider("ml") * .20f;
+            markScale = 1f + Slider("ms") * .25f;
+            anchors["nose"] = new Vector2(nose.x, nose.y + Slider("nh") * 4f);
+            anchors["mouth"] = new Vector2(mouth.x, mouth.y + Slider("mh") * 4f);
+            anchors["mark"] = new Vector2(mark.x, mark.y + Slider("mv") * 6f);
         }
 
         private static readonly Dictionary<int, Sprite> Equipment = new Dictionary<int, Sprite>();
@@ -464,6 +500,7 @@ namespace IOSVN.TuTien.Core
             foreach (var s in slots)
                 if (s.Image != null) s.Image.color = s.Tint * flash;
             if (weapon != null) weapon.color = flash;
+            if (heroLacquer != null) heroLacquer.color = flash;
         }
 
         // ------------------------------------------------------------------ motion API (same as the old skinned actor)
@@ -519,7 +556,7 @@ namespace IOSVN.TuTien.Core
             if (figure != null) Kill(figure);
             var rect = copy.GetComponent<RectTransform>();
             rect.position = root.position;
-            rect.localScale = root.lossyScale.x == 0 ? root.localScale : root.localScale;
+            rect.localScale = Vector3.Scale(root.localScale, fighter.localScale);
             rect.SetSiblingIndex(fighter.GetSiblingIndex());
             foreach (var g in copy.GetComponentsInChildren<Graphic>()) g.color = new Color(tint.r, tint.g, tint.b, g.color.a * .5f);
             var group = copy.AddComponent<CanvasGroup>();
@@ -724,6 +761,7 @@ namespace IOSVN.TuTien.Core
                     boneScale[i] = new Vector2(sc.x * poseScale[i].x, sc.y * poseScale[i].y);
                 }
             }
+            if (!travelHeading && heroLacquer != null && !heroLacquer.enabled) heroLacquer.enabled = true;
             // blink every few seconds (both eyes, 0.14 s)
             var now = Time.unscaledTime;
             if (now >= blinkAt) { blinkStart = now; blinkAt = now + UnityEngine.Random.Range(2.2f, 5.5f); }
@@ -739,7 +777,7 @@ namespace IOSVN.TuTien.Core
                 var rad = a * Mathf.Deg2Rad;
                 var offset = Vector2.zero;
                 if (s.Def.Anchor != null && anchors.TryGetValue(s.Def.Anchor, out var anchor)) offset = anchor;
-                var sc = boneScale[b];
+                var sc = b == boneHead ? Vector2.Scale(boneScale[b], headShape) : boneScale[b];
                 var ox = offset.x * sc.x; var oy = offset.y * sc.y;
                 var pos = boneWorld[b] + new Vector2(ox * Mathf.Cos(rad) - oy * Mathf.Sin(rad), ox * Mathf.Sin(rad) + oy * Mathf.Cos(rad));
                 var slotWorld = Matrix4x4.TRS(pos, Quaternion.Euler(0, 0, a), new Vector3(sc.x, sc.y, 1f));
@@ -755,7 +793,21 @@ namespace IOSVN.TuTien.Core
                 var sy = sc.y;
                 var sx = sc.x * (s.Mirrored ? -1f : 1f);
                 sx *= width;
-                if (s.Def.Eye) { sy *= blink * eyeScale; sx *= eyeScale; }
+                var feature = s.Def.Anchor;
+                if (s.Def.Eye)
+                {
+                    sy *= blink * eyeScale;
+                    sx *= eyeScale * eyeWidth;
+                    r.localRotation = Quaternion.Euler(0, 0, a + (feature == "eyeL" ? -eyeTilt : eyeTilt));
+                }
+                else if (feature == "browL" || feature == "browR")
+                {
+                    sx *= browWidth;
+                    r.localRotation = Quaternion.Euler(0, 0, a + (feature == "browL" ? -browTilt : browTilt));
+                }
+                else if (feature == "nose") { sx *= noseWidth; sy *= noseHeight; }
+                else if (feature == "mouth") { sx *= mouthWidth; sy *= mouthHeight; }
+                else if (feature == "mark") { sx *= markScale; sy *= markScale; }
                 r.localScale = new Vector3(sx, sy, 1f);
                 if (s.Flex != null)
                 {
@@ -786,6 +838,7 @@ namespace IOSVN.TuTien.Core
                     var id = s.Def.Id;
                     var faceDetail = s.Def.Anchor != null || id.StartsWith("eye") || id.StartsWith("brow") || id == "face" || id == "nose" || id == "mouth" || id == "beard" || id == "blush" || id == "hairS" || id == "torsoT" || id == "skirtT";
                     s.Image.enabled = !(front < -.15f && faceDetail);
+                    if (id == "torso" && heroLacquer != null) heroLacquer.enabled = front >= -.15f;
                     if (Mathf.Abs(side) > .7f && (id.EndsWith("_L") || id.EndsWith("_R")))
                         s.Image.enabled &= side > 0 ? !id.EndsWith("_L") : !id.EndsWith("_R");
                     s.Image.color = id == "face" && front < -.15f ? TintOf("hc") : s.Tint * (hit ? new Color(1f, .62f, .58f) : Color.white);
@@ -802,7 +855,7 @@ namespace IOSVN.TuTien.Core
                     var width = .58f + .42f * Mathf.Abs(Mathf.Cos(yaw));
                     var head = boneWorld[boneHead];
                     rearScalp.rectTransform.anchoredPosition = new Vector2(head.x * width + Mathf.Sin(yaw) * 20f, head.y - 6f);
-                    rearScalp.rectTransform.localScale = new Vector3(width, 1f, 1f);
+                    rearScalp.rectTransform.localScale = new Vector3(width * headShape.x, headShape.y, 1f);
                     rearScalp.rectTransform.localRotation = Quaternion.Euler(0, 0, boneAngle[boneHead]);
                     rearScalp.color = TintOf("hc");
                     rearScalp.transform.SetAsLastSibling();

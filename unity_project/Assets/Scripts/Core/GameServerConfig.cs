@@ -9,5 +9,7 @@ namespace IOSVN.TuTien.Core
         public const string DefaultApiBaseUrl = "https://tutien.iosvn.com.vn/ipa/api";
         public string apiBaseUrl = DefaultApiBaseUrl;
         public string assetCdnBaseUrl = "";
+        // Only an isolated Editor run can opt out. Player builds require the content pack.
+        public bool useBundledContentForEditorQa;
     }
 }

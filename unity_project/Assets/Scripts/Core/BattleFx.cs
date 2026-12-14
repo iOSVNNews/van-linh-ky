@@ -775,6 +775,7 @@ namespace IOSVN.TuTien.Core
         private float time, flashUntil, dieAt = -1f, phase;
         public bool FaceRight;
         public float Height => Rect != null ? Rect.sizeDelta.y : 300f;
+        public float VisualHeight => Rect == null ? Height : Height * Mathf.Abs(Rect.localScale.y);
         // painted action poses of this species (idle, run, attack, pounce) and what the beast is doing
         private Sprite[] poses;
         private bool posesLoaded;
@@ -1006,6 +1007,7 @@ namespace IOSVN.TuTien.Core
         private FighterAction action = FighterAction.Idle;
         private float actionStart, time, flashUntil;
         public float Height => Rect != null ? Rect.sizeDelta.y : 300f;
+        public float VisualHeight => Rect == null ? Height : Height * Mathf.Abs(Rect.localScale.y);
         public FighterAction Action => action;
         public bool Busy => action == FighterAction.Attack || action == FighterAction.Cast;
 
@@ -1086,7 +1088,7 @@ namespace IOSVN.TuTien.Core
             r.anchorMin = Rect.anchorMin; r.anchorMax = Rect.anchorMax; r.pivot = Rect.pivot;
             r.sizeDelta = Rect.sizeDelta;
             r.anchoredPosition = Rect.anchoredPosition;
-            r.localScale = new Vector3(FaceRight ? -1f : 1f, 1f, 1f);
+            r.localScale = new Vector3((FaceRight ? -1f : 1f) * Rect.localScale.x, Rect.localScale.y, 1f);
             r.SetSiblingIndex(Rect.GetSiblingIndex());
             image.sprite = body.sprite;
             image.preserveAspect = true;

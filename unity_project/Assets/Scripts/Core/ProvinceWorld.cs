@@ -54,6 +54,7 @@ namespace IOSVN.TuTien.Core
     public sealed class ProvinceWorld : MonoBehaviour
     {
         public const float T = 16f;          // painting pixels per tile
+        internal const float HeroFrameHeight = 124f;
         public WorldMapData Data;
         public RectTransform Viewport;
         public RectTransform MapRect;
@@ -87,6 +88,7 @@ namespace IOSVN.TuTien.Core
         private float lastPinchDistance;
         private readonly List<(RectTransform rect, float speed)> clouds = new List<(RectTransform, float)>();
         private readonly List<(RectTransform rect, Vector2 local, float minZoom)> labels = new List<(RectTransform, Vector2, float)>();
+        private ProvinceGroundMotion groundMotion;
         private Image tapRing;
         private Image pressureTint;
         private float pressure;
@@ -131,6 +133,7 @@ namespace IOSVN.TuTien.Core
             world.Painting = paint;
             world.FitTextureZoom(true);
             world.BuildIllustrations();
+            world.groundMotion = ProvinceGroundMotion.Attach(world);
             world.ActorLayer = Child("Actors", world.MapRect);
             Stretch(world.ActorLayer);
             world.FxLayer = Child("Fx", world.MapRect);
@@ -427,21 +430,34 @@ namespace IOSVN.TuTien.Core
 
         private void Place(WorldActor actor)
         {
-            actor.Rect.localScale = Vector3.one * ActorDisplayScale(actor);
+            var scale = ActorDisplayScale(actor);
+            actor.Rect.localScale = Vector3.one * scale;
             var local = TileToLocal(actor.Pos);
             actor.Rect.anchoredPosition = new Vector2(local.x, local.y + (actor.Rig != null ? 0f : -T * .45f) + actor.Lift);
             if (actor.Shadow != null && (actor.Lift != 0f || actor == Player))
             {
                 // the shadow stays on the ground and thins out as the rider climbs
                 var height = Mathf.Max(0f, actor.Lift);
-                actor.Shadow.rectTransform.anchoredPosition = new Vector2(0, 2 - actor.Lift / ActorDisplayScale(actor));
+                actor.Shadow.rectTransform.anchoredPosition = new Vector2(0, 2 - actor.Lift / scale);
                 var k = 1f / (1f + height * .035f);
                 actor.Shadow.rectTransform.localScale = new Vector3(k, k, 1f);
                 actor.Shadow.color = new Color(1f, 1f, 1f, Mathf.Lerp(1f, .5f, Mathf.Clamp01(height / 24f)));
             }
         }
 
-        private float ActorDisplayScale(WorldActor actor) => actor.Rig != null ? Mathf.Max(1f, 1.35f / Zoom) : 1f;
+        private float ActorDisplayScale(WorldActor actor)
+        {
+            // Preserve the art-size ratios (small beasts vs. boss) and the planted .5/0 pivot.
+            // Only change the render transform; tile, interaction bounds and collision stay intact.
+            var view = Viewport.rect.size;
+            if (view.y <= 1f || view.x <= 1f) return 1f;
+            var viewportSpan = Mathf.Min(view.x, view.y);
+            var zoomT = Mathf.InverseLerp(MinZoom, MaxZoom, Zoom);
+            var frame = Mathf.Clamp(viewportSpan * Mathf.Lerp(.068f, .125f, zoomT), 46f, 128f);
+            var groundY = (TileToLocal(actor.Pos).y - focus.y) * Zoom; // neither lift nor camera shake affects perspective
+            var depth = Mathf.Clamp(-groundY / (view.y * .5f), -1f, 1f);
+            return frame / (HeroFrameHeight * Mathf.Max(.05f, Zoom)) * (1f + depth * .085f);
+        }
 
         /// <summary>Never magnify the realm painting far beyond its actual pixel density.</summary>
         private void FitTextureZoom(bool initial = false)
@@ -892,7 +908,6 @@ namespace IOSVN.TuTien.Core
 
         private void ApplyCamera()
         {
-            foreach (var actor in Actors) if (actor.Rect != null) Place(actor);
             MapRect.localScale = new Vector3(Zoom, Zoom, 1f);
             var view = Viewport.rect.size;
             var map = MapRect.sizeDelta * Zoom;
@@ -901,6 +916,7 @@ namespace IOSVN.TuTien.Core
             if (map.y > view.y) pos.y = Mathf.Clamp(pos.y, view.y * .5f - map.y, -view.y * .5f); else pos.y = -map.y * .5f;
             MapRect.anchoredPosition = pos + shake;
             focus = -pos / Zoom;
+            foreach (var actor in Actors) if (actor.Rect != null) Place(actor);
         }
 
         /// <summary>Uy áp: powerful actors pulse pressure rings; near them the screen darkens and trembles.</summary>
@@ -996,12 +1012,14 @@ namespace IOSVN.TuTien.Core
 
         private void BuildClouds()
         {
-            var rng = new System.Random(Data.id.GetHashCode());
-            var count = Mathf.Clamp(Data.w * Data.h / 900, 6, 16);
+            var rng = new System.Random(StableSeed(Data.id));
+            var count = Mathf.Clamp(Data.w * Data.h / 900, 6, 12);
             for (var i = 0; i < count; i++)
             {
-                var w = 260f + (float)rng.NextDouble() * 520f;
-                var image = InkUi.Simple(FxLayer, "Mist" + i, InkUi.Cloud, new Color(1, 1, 1, .18f + (float)rng.NextDouble() * .2f), new Vector2(w, w * .42f));
+                var w = 320f + (float)rng.NextDouble() * 500f;
+                // A thin ground-level veil, not a large white patch over the traveller or HUD.
+                var image = InkUi.Simple(FxLayer, "Mist" + i, InkUi.Cloud,
+                    new Color(.89f, .94f, .92f, .065f + (float)rng.NextDouble() * .035f), new Vector2(w, w * .20f));
                 image.rectTransform.anchorMin = image.rectTransform.anchorMax = Vector2.zero;
                 image.rectTransform.anchoredPosition = new Vector2((float)rng.NextDouble() * Data.w * T, (float)rng.NextDouble() * Data.h * T);
                 clouds.Add((image.rectTransform, 5f + (float)rng.NextDouble() * 9f));
@@ -1139,6 +1157,7 @@ namespace IOSVN.TuTien.Core
             UpdatePressure(dt);
             UpdateTrail(dt);
             ApplyCamera();
+            if (groundMotion != null) groundMotion.Advance(dt);
             foreach (var (rect, speed) in clouds)
             {
                 var p = rect.anchoredPosition;

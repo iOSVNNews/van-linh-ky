@@ -63,11 +63,11 @@ namespace IOSVN.TuTien.Core
             if (battleMap != null)
             {
                 var immortal = hub.IsObject && hub["player"].IsObject && hub["player"]["ascended"].Bool();
-                painting = PixelCombatPresentation.GroundFor(battleMap, immortal);
+                painting = PixelCombatPresentation.GroundFor(battleMap, immortal, root.gameObject);
             }
             else
             {
-                painting = PixelCombatPresentation.GroundFor(null, realmIdx >= 9);
+                painting = PixelCombatPresentation.GroundFor(null, realmIdx >= 9, root.gameObject);
             }
             actionBattle.Init(this, client, root, hud, battle, painting, uv, LookOf(player), AvatarComposer.AuraStrength(realmIdx), realmIdx);
         }
@@ -96,7 +96,10 @@ namespace IOSVN.TuTien.Core
         internal Sprite BattleSkillIcon(J skill)
         {
             // every player skill has its own painted icon now; the generic glyphs stay as a fallback
-            var paintedSkill = PaintedArt.Skill(skill["id"].Str());
+            var id = skill["id"].Str();
+            var starterSkill = VlkStarterArt.Icon(id);
+            if (starterSkill != null) return starterSkill;
+            var paintedSkill = PaintedArt.Skill(id);
             if (paintedSkill != null) return paintedSkill;
             var name = skill["name"].Str().ToLowerInvariant();
             var icon = skill["kind"].Str() == "mana" ? "mp" : name.Contains("ngự kiếm") ? "flight" : name.Contains("kiếm") ? "mon_kiem" : name.Contains("quyền") ? "mon_quyen" : name.Contains("hộ") ? "shield" : null;
@@ -114,6 +117,11 @@ namespace IOSVN.TuTien.Core
         internal void BattleFinished(J battle)
         {
             actionBattle = null;
+            if (!string.IsNullOrEmpty(battle["storyEncounter"].Str()))
+            {
+                RefreshHub(() => { SafeShowWorld(); OpenVanLinhStory(); });
+                return;
+            }
             var won = battle["result"].Str().StartsWith("win");
             if (won && !string.IsNullOrEmpty(battle["dungeonLeaderId"].Str()))
             {
@@ -149,6 +157,7 @@ namespace IOSVN.TuTien.Core
         private J battle;
         private double serverOffset;          // server ms - local ms
         private bool over;
+        private bool openingSkillPending;
         private bool applied;
         private float nextPoll;
         private bool attackHeld;
@@ -198,7 +207,35 @@ namespace IOSVN.TuTien.Core
         private float dimFrom, dimUntil;
         private RectTransform worldLayer, backLayer, fighterLayer, fxLayer;
         private Vector2 cameraOffset, cameraVelocity;
-        private const float ArenaWorldScale = 1.06f;
+        private RawImage arenaPainting;
+        private VlkLivingArena livingArena;
+        private VlkBattlePresentation.Role monsterArtRole;
+        private Rect arenaCrop;
+        private Vector2 viewportSize;
+        private const float ArenaWidthInScreens = 1.35f;
+        private const float ArenaHeightInScreens = 1.18f;
+
+        internal static Vector2 ArenaDisplaySize(Vector2 view) => new Vector2(
+            Mathf.Max(1f, view.x) * ArenaWidthInScreens,
+            Mathf.Max(1f, view.y) * ArenaHeightInScreens);
+
+        internal static Rect ArenaCoverUv(Texture image, Rect crop, Vector2 size)
+        {
+            var sourceAspect = (image.width * crop.width) / Mathf.Max(1f, image.height * crop.height);
+            var ratio = (size.x / Mathf.Max(1f, size.y)) / Mathf.Max(.01f, sourceAspect);
+            var w = crop.width * Mathf.Min(1f, ratio);
+            var h = crop.height * Mathf.Min(1f, 1f / Mathf.Max(.01f, ratio));
+            return new Rect(crop.x + (crop.width - w) * .5f, crop.y + (crop.height - h) * .5f, w, h);
+        }
+
+        internal static Vector2 ArenaPanTarget(Vector2 player, Vector2 view, Vector2 bounds)
+        {
+            var dead = new Vector2(view.x * .25f, view.y * .12f);
+            var limit = Vector2.Max(Vector2.zero, (bounds - view) * .5f);
+            return new Vector2(
+                Mathf.Clamp(player.x - Mathf.Clamp(player.x, -dead.x, dead.x), -limit.x, limit.x),
+                Mathf.Clamp(player.y - Mathf.Clamp(player.y, -dead.y, dead.y), -limit.y, limit.y));
+        }
         private static readonly Color Cream = new Color32(244, 236, 220, 255);
         private static readonly Color Gold = new Color32(232, 196, 120, 255);
 
@@ -216,11 +253,10 @@ namespace IOSVN.TuTien.Core
             worldLayer = new GameObject("Battlefield", typeof(RectTransform)).GetComponent<RectTransform>();
             worldLayer.SetParent(root, false);
             worldLayer.anchorMin = worldLayer.anchorMax = new Vector2(.5f, .5f);
-            var groundAspect = painting == null ? root.rect.width / root.rect.height
-                : painting.width * uv.width / (painting.height * uv.height);
-            var worldHeight = Mathf.Max(root.rect.height, root.rect.width / groundAspect) * ArenaWorldScale;
-            worldLayer.sizeDelta = new Vector2(worldHeight * groundAspect, worldHeight);
+            worldLayer.sizeDelta = ArenaDisplaySize(root.rect.size);
             worldLayer.anchoredPosition = Vector2.zero;
+            viewportSize = root.rect.size;
+            arenaCrop = uv;
             worldLayer.localScale = Vector3.one;
             // The painted ground spans the whole large world, including its distant perimeter.
             if (painting != null)
@@ -231,8 +267,10 @@ namespace IOSVN.TuTien.Core
                 r.anchorMin = Vector2.zero; r.anchorMax = Vector2.one;
                 r.offsetMin = r.offsetMax = Vector2.zero;
                 bg.texture = painting;
-                bg.uvRect = uv;
+                arenaPainting = bg;
+                bg.uvRect = ArenaCoverUv(painting, uv, worldLayer.sizeDelta);
                 bg.raycastTarget = false;
+                livingArena = VlkLivingArena.Attach(bg);
             }
             var shade = InkUi.Simple(root, "Vignette", InkUi.Cloud, new Color(.05f, .06f, .08f, .12f), Vector2.zero);
             shade.rectTransform.anchorMin = new Vector2(-.3f, -.4f); shade.rectTransform.anchorMax = new Vector2(1.3f, 1.4f);
@@ -257,6 +295,7 @@ namespace IOSVN.TuTien.Core
             fighterLayer = BattleFx.Layer(worldLayer, "Fighters");
             fxLayer = BattleFx.Layer(worldLayer, "Effects");
             BuildFighters(battle, look, auraStrength);
+            PresentDepth();
             BuildHud(battle);
             Apply(battle);
             nextPoll = Time.time + .6f;
@@ -327,6 +366,8 @@ namespace IOSVN.TuTien.Core
                 minionRushEnds.Add(float.NegativeInfinity);
             }
             var size = boss ? 290f : m["small"].Bool() ? 170f : 225f;
+            monsterArtRole = boss ? VlkBattlePresentation.Role.Boss
+                : m["small"].Bool() ? VlkBattlePresentation.Role.Small : VlkBattlePresentation.Role.Beast;
             monster = MonsterView.Create(fighterLayer, "Monster", id, still, new Vector2(size, size), m["element"].Str("kim"));
             hero = FighterView.Create(fighterLayer, "Player", look, FighterView.BattleScale, auraStrength);
             fighterDepthOrder.Clear();
@@ -338,13 +379,13 @@ namespace IOSVN.TuTien.Core
         private StageContext HeroStage() => new StageContext
         {
             Host = this, Arena = fxLayer, Caster = () => playerPos, Target = () => monsterPos,
-            CasterHeight = hero.Height * .8f, TargetHeight = monster.Height * .8f, Element = element, Shake = Shake, Dim = Dim, Back = backLayer,
+            CasterHeight = hero.VisualHeight * .8f, TargetHeight = monster.VisualHeight * .8f, Element = element, Shake = Shake, Dim = Dim, Back = backLayer,
         };
 
         private StageContext MonsterStage() => new StageContext
         {
             Host = this, Arena = fxLayer, Caster = () => monsterPos, Target = () => playerPos,
-            CasterHeight = monster.Height * .8f, TargetHeight = hero.Height * .8f, Element = battle["m"]["element"].Str("kim"), Shake = Shake, Dim = Dim, Back = backLayer,
+            CasterHeight = monster.VisualHeight * .8f, TargetHeight = hero.VisualHeight * .8f, Element = battle["m"]["element"].Str("kim"), Shake = Shake, Dim = Dim, Back = backLayer,
         };
 
         private void Dim(float seconds)
@@ -365,11 +406,13 @@ namespace IOSVN.TuTien.Core
         {
             var A = (Func<string, Transform, Vector2, Vector2, Vector2, Vector2, RectTransform>)owner.BattleAnchored;
             // Keep the opponent status compact and centered at the top of the screen.
-            var enemy = A("EnemyBar", hud, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(-430, -88), new Vector2(430, -20));
-            StatusSurface(enemy);
+            var enemy = A("EnemyBar", hud, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(-270, -88), new Vector2(270, -20));
+            VlkCombatHudSkin.Plate(enemy, VlkCombatHudSkin.Bronze);
             monsterName = owner.BattleText(enemy, "Name", "", ModernUi.SemiBold, 28, Cream, TextAnchor.UpperCenter, Vector2.zero, Vector2.one, new Vector2(16, 36), new Vector2(-16, 4));
+            monsterName.verticalOverflow = VerticalWrapMode.Truncate;
+            monsterName.resizeTextForBestFit = true; monsterName.resizeTextMinSize = 15; monsterName.resizeTextMaxSize = monsterName.fontSize;
             monsterName.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, .85f);
-            monsterHp = Bar(enemy, new Vector2(0, 4), new Vector2(0, 36), new Color32(206, 58, 48, 255), out monsterHpText, out monsterHpTrail);
+            monsterHp = Bar(enemy, new Vector2(0, 4), new Vector2(0, 36), VlkCombatHudSkin.Health, out monsterHpText, out monsterHpTrail);
             movesText = owner.BattleText(hud, "Moves", "", ModernUi.Regular, 19, new Color32(236, 214, 170, 255), TextAnchor.UpperCenter,
                 new Vector2(.12f, 1), new Vector2(.88f, 1), new Vector2(0, -162), new Vector2(0, -130));
             movesText.supportRichText = true;
@@ -377,13 +420,15 @@ namespace IOSVN.TuTien.Core
             movesText.gameObject.SetActive(false);
             // Player status sits at the bottom centre as in Quỷ Cốc: name, a long framed health bar, a slimmer
             // energy bar and the five quick item slots right under them.
-            var me = A("MeBar", hud, new Vector2(.5f, 0), new Vector2(.5f, 0), new Vector2(-310, 96), new Vector2(310, 200));
-            StatusSurface(me);
+            var me = A("MeBar", hud, new Vector2(VlkCombatHudSkin.StatusCenter, 0), new Vector2(VlkCombatHudSkin.StatusCenter, 0), new Vector2(-VlkCombatHudSkin.StatusHalf, 96), new Vector2(VlkCombatHudSkin.StatusHalf, 200));
+            VlkCombatHudSkin.Plate(me, VlkCombatHudSkin.Jade);
             var nameText = owner.BattleText(me, "Name", owner.BattleClean(b["p"]["name"].Str("Đạo hữu")), ModernUi.SemiBold, 25, Cream, TextAnchor.LowerLeft,
                 new Vector2(0, 1), new Vector2(1, 1), new Vector2(26, -30), new Vector2(-26, 0));
+            nameText.verticalOverflow = VerticalWrapMode.Truncate;
+            nameText.resizeTextForBestFit = true; nameText.resizeTextMinSize = 15; nameText.resizeTextMaxSize = nameText.fontSize;
             nameText.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, .85f);
-            playerHp = Bar(me, new Vector2(0, 32), new Vector2(0, 68), new Color32(204, 58, 50, 255), out playerHpText, out _);
-            playerMp = Bar(me, new Vector2(16, 4), new Vector2(-16, 30), new Color32(70, 142, 220, 255), out playerMpText, out _);
+            playerHp = Bar(me, new Vector2(0, 32), new Vector2(0, 68), VlkCombatHudSkin.Health, out playerHpText, out _);
+            playerMp = Bar(me, new Vector2(16, 4), new Vector2(-16, 30), VlkCombatHudSkin.Energy, out playerMpText, out _);
             logText = owner.BattleText(hud, "Log", "", ModernUi.Regular, 20, Cream, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -190), new Vector2(360, -108));
             logText.verticalOverflow = VerticalWrapMode.Truncate;
             logText.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, .85f);
@@ -418,27 +463,24 @@ namespace IOSVN.TuTien.Core
             stick.Knob = knob.rectTransform;
             stick.OnMove = v => moveInput = v;
             // attack + skills (bottom right): simple circles with readable names beneath
-            var attack = A("Attack", hud, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-224, 52), new Vector2(-44, 232));
-            RoundButton(attack, "swords", null, new Color32(70, 34, 30, 235), TryAttack, 18, null);
+            var attackCenter = VlkCombatHudSkin.AttackCenter;
+            var attackRadius = Vector2.one * 54f;
+            var attack = A("Attack", hud, new Vector2(1, 0), new Vector2(1, 0), attackCenter - attackRadius, attackCenter + attackRadius);
+            RoundButton(attack, "swords", "Đánh", new Color32(112, 53, 40, 250), TryAttack, 18, new Color32(234, 164, 100, 235));
             attackCooldown = Cooldown(attack);
             var hold = attack.gameObject.AddComponent<BattleHold>();
             hold.OnDown = () => { attackHeld = true; TryAttack(); };
             hold.OnUp = () => attackHeld = false;
-            var skillCenters = new[]
-            {
-                // Larger touch targets with room below each ring for a readable two-line name.
-                new Vector2(-345f, 174f), new Vector2(-345f, 390f), new Vector2(-132f, 410f),
-                new Vector2(-550f, 390f), new Vector2(-550f, 174f)
-            };
+            var skillCenters = VlkCombatHudSkin.SkillCenters;
             var skills = b["skills"];
             for (var i = 0; i < 5; i++)
             {
                 var pos = skillCenters[i];
-                var rect = A("Skill" + i, hud, new Vector2(1, 0), new Vector2(1, 0), pos - new Vector2(64, 64), pos + new Vector2(64, 64));
+                var rect = A("Skill" + i, hud, new Vector2(1, 0), new Vector2(1, 0), pos - Vector2.one * VlkCombatHudSkin.SkillRadius, pos + Vector2.one * VlkCombatHudSkin.SkillRadius);
                 var skill = skills[i];
                 var index = i;
                 var locked = skill["locked"].Bool() || string.IsNullOrEmpty(skill["id"].Str());
-                var skillElement = BattleFx.ElementOfSkill(skill["name"].Str(), element);
+                var skillElement = skill["element"].Str(BattleFx.ElementOfSkill(skill["name"].Str(), element));
                 RoundButton(rect, null, null, new Color32(20, 26, 30, 230), locked ? (Action)null : () => PerformSkill(index), 18,
                     locked ? (Color?)new Color(.7f, .7f, .7f, .7f) : Color.Lerp(BattleFx.ElementColor(skillElement), new Color32(160, 177, 176, 255), .8f));
                 var icon = InkUi.Simple(rect, "Icon", locked ? owner.BattleUiIcon("lock") : owner.BattleSkillIcon(skill), locked ? new Color(1, 1, 1, .4f) : Color.white, Vector2.zero);
@@ -448,11 +490,11 @@ namespace IOSVN.TuTien.Core
                 icon.raycastTarget = false;
                 icon.transform.SetSiblingIndex(1);
                 var label = owner.BattleText(rect, "Name", locked ? "" : owner.BattleClean(skill["name"].Str()),
-                    ModernUi.SemiBold, 22, Cream, TextAnchor.MiddleCenter, new Vector2(-.18f, 0), new Vector2(1.18f, 0), new Vector2(0, -64), new Vector2(0, -12));
+                    ModernUi.SemiBold, 17, Cream, TextAnchor.MiddleCenter, new Vector2(-.12f, 0), new Vector2(1.12f, 0), new Vector2(0, -37), new Vector2(0, -3));
                 label.supportRichText = true;
                 label.horizontalOverflow = HorizontalWrapMode.Wrap;
                 label.lineSpacing = 1.05f;
-                label.resizeTextForBestFit = true; label.resizeTextMinSize = 19; label.resizeTextMaxSize = 22;
+                label.resizeTextForBestFit = true; label.resizeTextMinSize = 13; label.resizeTextMaxSize = 17;
                 label.verticalOverflow = VerticalWrapMode.Truncate;
                 rect.gameObject.SetActive(!string.IsNullOrEmpty(skill["id"].Str()));
                 var mpCost = owner.BattleText(rect, "ManaCost", !locked && skill["mp"].Int() > 0 ? skill["mp"].Int().ToString() : "",
@@ -468,20 +510,18 @@ namespace IOSVN.TuTien.Core
                 skillButtons.Add((rect, cd, seconds, icon, i));
             }
             // dodge sits low between the attack button and the skills
-            var dpos = new Vector2(-132f, 625f);
-            var dodge = A("Dodge", hud, new Vector2(1, 0), new Vector2(1, 0), dpos - new Vector2(50, 50), dpos + new Vector2(50, 50));
-            RoundButton(dodge, "spd", "Né", new Color32(30, 56, 72, 230), PerformDodge, 28, null);
+            var dpos = VlkCombatHudSkin.DodgeCenter;
+            var dodge = A("Dodge", hud, new Vector2(1, 0), new Vector2(1, 0), dpos - Vector2.one * 46f, dpos + Vector2.one * 46f);
+            RoundButton(dodge, "spd", "Né", new Color32(37, 100, 86, 248), PerformDodge, 26, new Color32(147, 214, 190, 235));
             dodgeCooldown = Cooldown(dodge);
             // five quick item slots under the status bars (empty slots stay as frames)
             for (var i = 0; i < 5; i++)
             {
-                var x = (i - 2f) * 100f;
-                var rect = A("Item" + i, hud, new Vector2(.5f, 0), new Vector2(.5f, 0), new Vector2(x - 44, 8), new Vector2(x + 44, 96));
+                var x = (i - 2f) * 76f;
+                var rect = A("Item" + i, hud, new Vector2(VlkCombatHudSkin.StatusCenter, 0), new Vector2(VlkCombatHudSkin.StatusCenter, 0), new Vector2(x - 34, 16), new Vector2(x + 34, 84));
                 var index = i;
                 var fill = rect.gameObject.AddComponent<Image>();
-                fill.sprite = InkUi.White;
-                fill.color = new Color32(14, 18, 20, 200);
-                ModernUi.Fill(fill, 12f);
+                VlkCombatHudSkin.Control(fill, 10f, new Color32(19, 36, 38, 245), VlkCombatHudSkin.Bronze, true);
                 var icon = InkUi.Simple(rect, "Icon", InkUi.White, new Color(1, 1, 1, 0), Vector2.zero);
                 icon.rectTransform.anchorMin = new Vector2(.17f, .17f); icon.rectTransform.anchorMax = new Vector2(.83f, .83f);
                 icon.rectTransform.offsetMin = icon.rectTransform.offsetMax = Vector2.zero;
@@ -500,57 +540,14 @@ namespace IOSVN.TuTien.Core
             }
         }
 
-        private void StatusSurface(RectTransform parent)
-        {
-            var panel = owner.BattleAnchored("StatusSurface", parent, Vector2.zero, Vector2.one, new Vector2(-10, -8), new Vector2(10, 6)).gameObject.AddComponent<Image>();
-            ModernUi.Fill(panel, 14f); panel.color = new Color32(24, 35, 39, 210); panel.raycastTarget = false;
-            panel.transform.SetAsFirstSibling();
-        }
-
         private Image Bar(RectTransform parent, Vector2 offMin, Vector2 offMax, Color color, out Text text, out Image trail)
-        {
-            var track = owner.BattleAnchored("Bar", parent, new Vector2(0, 0), new Vector2(1, 0), offMin, offMax);
-
-            var h = Mathf.Max(8f, offMax.y - offMin.y);
-            const float inX = 3f, inY = 3f;
-            var bed = owner.BattleAnchored("Bed", track, Vector2.zero, Vector2.one, new Vector2(inX - 2, inY - 1), new Vector2(-inX + 2, -inY + 1)).gameObject.AddComponent<Image>();
-            bed.sprite = InkUi.White;
-            bed.color = new Color(.03f, .04f, .05f, .82f);
-            bed.raycastTarget = false;
-            // the pale trail shows how much the last blows took before it drains away
-            trail = owner.BattleAnchored("Trail", track, Vector2.zero, Vector2.one, new Vector2(inX, inY), new Vector2(-inX, -inY)).gameObject.AddComponent<Image>();
-            trail.sprite = InkUi.White;
-            trail.type = Image.Type.Filled;
-            trail.fillMethod = Image.FillMethod.Horizontal;
-            trail.color = new Color(1f, .92f, .78f, .85f);
-            trail.raycastTarget = false;
-            var fill = owner.BattleAnchored("Fill", track, Vector2.zero, Vector2.one, new Vector2(inX, inY), new Vector2(-inX, -inY)).gameObject.AddComponent<Image>();
-            fill.sprite = InkUi.White;
-            fill.type = Image.Type.Filled;
-            fill.fillMethod = Image.FillMethod.Horizontal;
-            fill.color = color;
-            fill.raycastTarget = false;
-            var trackImage = track.gameObject.AddComponent<Image>();
-            ModernUi.Fill(trackImage, 8f);
-            trackImage.color = new Color32(28, 36, 39, 220);
-            trackImage.raycastTarget = false;
-            track.gameObject.AddComponent<Mask>().showMaskGraphic = true;
-            text = owner.BattleText(track, "Text", "", ModernUi.SemiBold, Mathf.Clamp(Mathf.RoundToInt(h * .7f), 20, 26), Cream, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            text.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, .85f);
-            return fill;
-        }
+            => VlkCombatHudSkin.Meter(owner, parent, offMin, offMax, color, out text, out trail);
 
         private void RoundButton(RectTransform rect, string iconId, string label, Color color, Action click, int fontSize = 20, Color? ringColor = null)
         {
             var disc = rect.gameObject.AddComponent<Image>();
             var radius = Mathf.Min(rect.sizeDelta.x, rect.sizeDelta.y) * .5f;
-            ModernUi.Fill(disc, radius);
-            disc.color = Color.Lerp(color, new Color32(28, 38, 42, 225), .65f);
-            var ring = InkUi.Simple(rect, "Ring", InkUi.White, ringColor ?? (Color)new Color32(164, 182, 179, 190), Vector2.zero);
-            ring.rectTransform.anchorMin = Vector2.zero; ring.rectTransform.anchorMax = Vector2.one;
-            ring.rectTransform.offsetMin = ring.rectTransform.offsetMax = Vector2.zero;
-            ModernUi.Ring(ring, radius, 2f);
-            ring.raycastTarget = false;
+            VlkCombatHudSkin.Control(disc, radius, color, ringColor ?? (Color)VlkCombatHudSkin.Bronze, click != null);
             if (!string.IsNullOrEmpty(iconId))
             {
                 var icon = InkUi.Simple(rect, "Icon", owner.BattleUiIcon(iconId), Color.white, Vector2.zero);
@@ -561,7 +558,7 @@ namespace IOSVN.TuTien.Core
             }
             if (!string.IsNullOrEmpty(label))
             {
-                var text = owner.BattleText(rect, "Label", label, ModernUi.SemiBold, fontSize, Cream, TextAnchor.UpperCenter, new Vector2(-.6f, 0), new Vector2(1.6f, 0), new Vector2(0, -42), new Vector2(0, -8));
+                var text = owner.BattleText(rect, "Label", label, ModernUi.SemiBold, fontSize, Cream, TextAnchor.UpperCenter, new Vector2(-.12f, 0), new Vector2(1.12f, 0), new Vector2(0, -35), new Vector2(0, -4));
                 text.raycastTarget = false;
                 text.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, .9f);
             }
@@ -569,6 +566,10 @@ namespace IOSVN.TuTien.Core
             {
                 var button = rect.gameObject.AddComponent<Button>();
                 button.targetGraphic = disc;
+                var states = button.colors;
+                states.highlightedColor = new Color32(255, 240, 205, 255);
+                states.pressedColor = new Color32(190, 210, 187, 255);
+                button.colors = states;
                 button.onClick.AddListener(() => click());
             }
             rect.gameObject.AddComponent<UiPressScale>();
@@ -628,7 +629,7 @@ namespace IOSVN.TuTien.Core
                 {
                     if (this == null || hero == null) return;
                     hero.Play(FighterAction.Hurt);
-                    Float(playerPos + new Vector2(0, hero.Height * .86f), "−" + Vn(lost), new Color32(255, 110, 90, 255), bigMove ? 44 : 34);
+                    Float(playerPos + new Vector2(0, hero.VisualHeight * .86f), "−" + Vn(lost), new Color32(255, 110, 90, 255), bigMove ? 44 : 34);
                     Shake(kick);
                 }
                 if (staged > 0f) BattleFx.After(this, staged, Land); else Land();
@@ -675,7 +676,7 @@ namespace IOSVN.TuTien.Core
             var cut = name.IndexOf(" · ", StringComparison.Ordinal);
             if (cut >= 0) name = name.Substring(cut + 3);
             if (!string.IsNullOrEmpty(name))
-                Float(monsterPos + new Vector2(0, monster.Height * .92f), "« " + name + " »", big ? new Color32(255, 120, 90, 255) : new Color32(255, 214, 120, 255), big ? 40 : 30);
+                Float(monsterPos + new Vector2(0, monster.VisualHeight * .92f), "« " + name + " »", big ? new Color32(255, 120, 90, 255) : new Color32(255, 214, 120, 255), big ? 40 : 30);
             var fx = move["fx"].Str("slash");
             var melee = fx == "claw" || fx == "talon" || fx == "bite" || fx == "charge" || fx == "dive" || fx == "tail" || fx == "slash" || fx == "palm";
             monsterLungeTime = melee ? .4f : .25f;
@@ -737,8 +738,8 @@ namespace IOSVN.TuTien.Core
             BattleFx.After(this, 0.06f, () => { if (hero != null) hero.Ghost(trail); });
             GameAudioController.Instance?.PlaySkillEffect();
 
-            var from = playerPos + new Vector2(right ? 40f : -40f, hero.Height * 0.45f);
-            var to = monsterPos + new Vector2(UnityEngine.Random.Range(-25f, 25f), monster.Height * UnityEngine.Random.Range(0.35f, 0.65f));
+            var from = playerPos + new Vector2(right ? 40f : -40f, hero.VisualHeight * 0.45f);
+            var to = monsterPos + new Vector2(UnityEngine.Random.Range(-25f, 25f), monster.VisualHeight * UnityEngine.Random.Range(0.35f, 0.65f));
             var arc = UnityEngine.Random.Range(-18f, 18f);
             var fxName = "sword";
             BattleFx.Projectile(fxLayer, fxName, element, from, to, 0.13f, 1.25f, 0f, arc, () =>
@@ -771,7 +772,7 @@ namespace IOSVN.TuTien.Core
                         if (dmg > 0) pendingDamageQueue.Enqueue(dmg);
                         if (r["crit"].Bool())
                         {
-                    Float(monsterPos + new Vector2(UnityEngine.Random.Range(-30f, 30f), monster.Height * 0.82f), "CHÍ MẠNG −" + Vn(dmg), new Color32(255, 214, 90, 255), 28);
+                    Float(monsterPos + new Vector2(UnityEngine.Random.Range(-30f, 30f), monster.VisualHeight * 0.82f), "CHÍ MẠNG −" + Vn(dmg), new Color32(255, 214, 90, 255), 28);
                             Shake(0.35f);
                         }
                     }
@@ -786,7 +787,7 @@ namespace IOSVN.TuTien.Core
             if (over || hero == null) return;
             if (Time.time < dodgeCooldownUntil)
             {
-                Float(playerPos + new Vector2(0, hero.Height * 0.9f), "Thân pháp chưa hồi", new Color32(220, 220, 220, 255), 26);
+                Float(playerPos + new Vector2(0, hero.VisualHeight * 0.9f), "Thân pháp chưa hồi", new Color32(220, 220, 220, 255), 26);
                 return;
             }
             dodgeCooldownUntil = Time.time + 4.0f;
@@ -806,11 +807,11 @@ namespace IOSVN.TuTien.Core
             if (warnActive && !warnDodged)
             {
                 warnDodged = true;
-                Float(playerPos + new Vector2(0, hero.Height * 0.9f), "NÉ ĐÒN THÀNH CÔNG!", new Color32(100, 240, 255, 255), 38);
+                Float(playerPos + new Vector2(0, hero.VisualHeight * 0.9f), "NÉ ĐÒN THÀNH CÔNG!", new Color32(100, 240, 255, 255), 38);
             }
             else
             {
-                Float(playerPos + new Vector2(0, hero.Height * 0.9f), "Thân Pháp!", new Color32(140, 230, 255, 255), 30);
+                Float(playerPos + new Vector2(0, hero.VisualHeight * 0.9f), "Thân Pháp!", new Color32(140, 230, 255, 255), 30);
             }
 
             client.Post("/battle/act", new Dictionary<string, object> { { "a", "dodge" } }, (result, error) =>
@@ -831,12 +832,18 @@ namespace IOSVN.TuTien.Core
 
             if (ServerNow < skill["readyAt"].Num())
             {
-                Float(playerPos + new Vector2(0, hero.Height * .9f), "Chiêu chưa hồi", new Color32(220, 220, 220, 255), 26);
+                Float(playerPos + new Vector2(0, hero.VisualHeight * .9f), "Chiêu chưa hồi", new Color32(220, 220, 220, 255), 26);
                 return;
             }
             if (skill["mp"].Num() > battle["p"]["mp"].Num())
             {
-                Float(playerPos + new Vector2(0, hero.Height * .9f), "Không đủ linh lực", new Color32(140, 200, 255, 255), 26);
+                Float(playerPos + new Vector2(0, hero.VisualHeight * .9f), "Không đủ linh lực", new Color32(140, 200, 255, 255), 26);
+                return;
+            }
+
+            if (battle["openingKit"].IsObject)
+            {
+                PerformOpeningSkill(index, skill);
                 return;
             }
 
@@ -846,7 +853,7 @@ namespace IOSVN.TuTien.Core
 
             var skillName = owner.BattleClean(skill["name"].Str());
             var skillEl = BattleFx.ElementOfSkill(skillName, element);
-            Float(playerPos + new Vector2(0, hero.Height * 0.95f), "« " + skillName + " »", BattleFx.ElementColor(skillEl), 34);
+            Float(playerPos + new Vector2(0, hero.VisualHeight * 0.95f), "« " + skillName + " »", BattleFx.ElementColor(skillEl), 34);
 
             var stage = HeroStage();
             var delay = SkillStage.Player(stage, skill["id"].Str(), skillName, kind, skill["big"].Bool());
@@ -869,14 +876,64 @@ namespace IOSVN.TuTien.Core
                 if (!r["ok"].Bool())
                 {
                     if (!string.IsNullOrEmpty(r["msg"].Str()))
-                        Float(playerPos + new Vector2(0, hero.Height * .9f), owner.BattleClean(r["msg"].Str()), new Color32(220, 220, 220, 255), 26);
+                        Float(playerPos + new Vector2(0, hero.VisualHeight * .9f), owner.BattleClean(r["msg"].Str()), new Color32(220, 220, 220, 255), 26);
                 }
                 else
                 {
                     var msg = owner.BattleClean(r["msg"].Str());
                     var crit = r["crit"].Bool();
-                    Float(monsterPos + new Vector2(UnityEngine.Random.Range(-40f, 40f), monster.Height * .8f), msg, crit ? new Color32(255, 214, 90, 255) : new Color32(255, 246, 230, 255), crit || big ? 30 : 24);
+                    Float(monsterPos + new Vector2(UnityEngine.Random.Range(-40f, 40f), monster.VisualHeight * .8f), msg, crit ? new Color32(255, 214, 90, 255) : new Color32(255, 246, 230, 255), crit || big ? 30 : 24);
                 }
+                if (result["state"].IsObject) owner.BattleRefreshHub(result["state"]);
+                if (result["battle"].IsObject) Apply(result["battle"]);
+            });
+        }
+
+        private void PerformOpeningSkill(int index, J skill)
+        {
+            if (openingSkillPending) return;
+            openingSkillPending = true;
+            client.Post("/battle/act", new Dictionary<string, object> { { "a", "skill" }, { "i", index } }, (result, error) =>
+            {
+                if (this == null) return;
+                openingSkillPending = false;
+                if (over) return;
+                if (error != null) { owner.BattleToast(error, true); return; }
+                var r = result["result"];
+                var msg = owner.BattleClean(r["msg"].Str());
+                if (r["ok"].Bool())
+                {
+                    var stage = HeroStage();
+                    var id = skill["id"].Str();
+                    var name = owner.BattleClean(skill["name"].Str());
+                    var el = skill["element"].Str("kim");
+                    var guard = id == "vlk-lay-nuong";
+                    hero.Play(guard ? FighterAction.Cast : FighterAction.Attack);
+                    GameAudioController.Instance?.PlaySkillEffect();
+                    Float(playerPos + new Vector2(0, hero.VisualHeight * .96f), name, BattleFx.ElementColor(el), 31);
+                    if (guard)
+                    {
+                        BattleFx.Spawn(stage.Arena, "guard", el, stage.CasterCentre, 1.18f);
+                        BattleFx.Behind(BattleFx.OnGround(stage.Arena, "cast", el, stage.CasterGround, 1.1f, false, 0f, .6f), stage.Back);
+                    }
+                    else if (id == "vlk-bamboo-sweep")
+                    {
+                        BattleFx.Spawn(stage.Arena, "slash", el, stage.TargetCentre, .86f, stage.Right, -26f);
+                        BattleFx.Spawn(stage.Arena, "slash", el, stage.TargetCentre, 1.02f, stage.Right, 26f, .11f);
+                    }
+                    else
+                        BattleFx.Spawn(stage.Arena, "slash", el, stage.TargetCentre, 1.14f, stage.Right, -32f);
+                    if (!guard && r["dmg"].Num() > 0f)
+                    {
+                        monster.Hit(.2f);
+                        Shake(.28f);
+                    }
+                    if (!string.IsNullOrEmpty(msg))
+                        Float(guard ? playerPos + new Vector2(0, hero.VisualHeight * .75f) :
+                            monsterPos + new Vector2(0, monster.VisualHeight * .75f), msg, BattleFx.ElementColor(el), 25);
+                }
+                else if (!string.IsNullOrEmpty(msg))
+                    Float(playerPos + new Vector2(0, hero.VisualHeight * .85f), msg, Cream, 24);
                 if (result["state"].IsObject) owner.BattleRefreshHub(result["state"]);
                 if (result["battle"].IsObject) Apply(result["battle"]);
             });
@@ -896,7 +953,7 @@ namespace IOSVN.TuTien.Core
                 if (r.IsObject && r["ok"].Bool())
                 {
                     var msg = owner.BattleClean(r["msg"].Str());
-                    Float(playerPos + new Vector2(0, hero.Height * .9f), msg, new Color32(140, 230, 160, 255), 32);
+                    Float(playerPos + new Vector2(0, hero.VisualHeight * .9f), msg, new Color32(140, 230, 160, 255), 32);
                 }
                 if (result["state"].IsObject) owner.BattleRefreshHub(result["state"]);
                 if (result["battle"].IsObject) Apply(result["battle"]);
@@ -939,7 +996,7 @@ namespace IOSVN.TuTien.Core
             {
                 monster.Die();
                 foreach (var minion in minions) minion.Die();
-                BattleFx.Spawn(fxLayer, "burst", battle["m"]["element"].Str("kim"), monsterPos + new Vector2(0, monster.Height * .4f), 1.6f);
+                BattleFx.Spawn(fxLayer, "burst", battle["m"]["element"].Str("kim"), monsterPos + new Vector2(0, monster.VisualHeight * .4f), 1.6f);
                 BattleFx.ScreenFlash(fxLayer, new Color(1f, .96f, .88f, .3f), .3f);
             }
             else if (result != "fled") hero.Play(FighterAction.Down);
@@ -983,7 +1040,7 @@ namespace IOSVN.TuTien.Core
             var fill = go.gameObject.AddComponent<Image>();
             ModernUi.Fill(fill, 26f);
             fill.color = new Color32(196, 150, 70, 255);
-            owner.BattleText(go, "Text", won && !string.IsNullOrEmpty(b["dungeonLeaderId"].Str()) ? "Ải tiếp theo" : "Trở về", ModernUi.SemiBold, 30, new Color32(30, 22, 14, 255),
+            owner.BattleText(go, "Text", won && !string.IsNullOrEmpty(b["dungeonLeaderId"].Str()) ? "Ải tiếp theo" : !string.IsNullOrEmpty(b["storyEncounter"].Str()) ? "Về sổ truyện" : "Trở về", ModernUi.SemiBold, 30, new Color32(30, 22, 14, 255),
                 TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             var button = go.gameObject.AddComponent<Button>();
             button.targetGraphic = fill;
@@ -1008,14 +1065,14 @@ namespace IOSVN.TuTien.Core
             }
             FxPlayer Hold(FxPlayer fx, int frame) { if (fx != null) { fx.Frozen = true; fx.StartFrame = frame; } return fx; }
             dimImage.color = new Color(.02f, .01f, .05f, .5f);
-            foreach (var layer in BattleFx.Wheel(fxLayer, element, playerPos + new Vector2(0, hero.Height * .52f), 1.3f, 1f, backLayer)) if (layer != null) layer.Frozen = true;
+            foreach (var layer in BattleFx.Wheel(fxLayer, element, playerPos + new Vector2(0, hero.VisualHeight * .52f), 1.3f, 1f, backLayer)) if (layer != null) layer.Frozen = true;
             BattleFx.Behind(Hold(BattleFx.OnGround(fxLayer, "cast", element, playerPos + new Vector2(0, 14), 1.35f), 2), backLayer);
             Hold(BattleFx.OnGround(fxLayer, "giantsword", element, monsterPos + new Vector2(0, 14), 1.25f), 6);
-            Hold(BattleFx.Spawn(fxLayer, "slash", element, monsterPos + new Vector2(monsterPos.x > playerPos.x ? -50 : 50, monster.Height * .4f), 1.3f, monsterPos.x > playerPos.x), 4);
-            Hold(BattleFx.Spawn(fxLayer, "claw", mEl, playerPos + new Vector2(0, hero.Height * .4f), 1.1f, playerPos.x > monsterPos.x), 4);
-            Float(monsterPos + new Vector2(0, monster.Height * .85f), "Chí mạng −1.280", new Color32(255, 214, 90, 255), 28);
+            Hold(BattleFx.Spawn(fxLayer, "slash", element, monsterPos + new Vector2(monsterPos.x > playerPos.x ? -50 : 50, monster.VisualHeight * .4f), 1.3f, monsterPos.x > playerPos.x), 4);
+            Hold(BattleFx.Spawn(fxLayer, "claw", mEl, playerPos + new Vector2(0, hero.VisualHeight * .4f), 1.1f, playerPos.x > monsterPos.x), 4);
+            Float(monsterPos + new Vector2(0, monster.VisualHeight * .85f), "Chí mạng −1.280", new Color32(255, 214, 90, 255), 28);
             var skills = battle["m"]["skills"];
-            if (skills.Count > 0) Float(monsterPos + new Vector2(0, monster.Height * 1.0f), "« " + owner.BattleClean(skills[0]["name"].Str()) + " »", new Color32(255, 214, 120, 255), 30);
+            if (skills.Count > 0) Float(monsterPos + new Vector2(0, monster.VisualHeight * 1.0f), "« " + owner.BattleClean(skills[0]["name"].Str()) + " »", new Color32(255, 214, 120, 255), 30);
             combo = 3;
             comboUntil = Time.time + 99f;
             previewHold = true;
@@ -1034,6 +1091,14 @@ namespace IOSVN.TuTien.Core
         private void Update()
         {
             if (battle.IsNull) return;
+            var viewNow = arena.rect.size;
+            if (worldLayer != null && viewNow.x > 0f && viewNow.y > 0f && viewNow != viewportSize)
+            {
+                viewportSize = viewNow;
+                worldLayer.sizeDelta = ActionBattle.ArenaDisplaySize(viewNow);
+                if (arenaPainting != null)
+                    arenaPainting.uvRect = ActionBattle.ArenaCoverUv(arenaPainting.texture, arenaCrop, worldLayer.sizeDelta);
+            }
             var dt = Mathf.Min(Time.deltaTime, .05f);
             // movement
             var bounds = worldLayer != null ? worldLayer.rect : arena.rect;
@@ -1062,7 +1127,7 @@ namespace IOSVN.TuTien.Core
             if (!over && !previewHold)
             {
                 var target = playerPos + new Vector2(monsterPos.x < playerPos.x ? -300 : 300, 20);
-                monsterPos = Vector2.MoveTowards(monsterPos, target, 140f * dt);
+                monsterPos = ClampToBattleGround(Vector2.MoveTowards(monsterPos, target, 140f * dt), bounds.size, monster.Height);
             }
             var mLunge = Time.time < monsterLungeUntil
                 ? -toMonster * 150f * monsterLungeScale * Mathf.Sin((monsterLungeUntil - Time.time) / monsterLungeTime * Mathf.PI)
@@ -1098,6 +1163,7 @@ namespace IOSVN.TuTien.Core
                 minions[i].Step(minionPositions[i]);
                 minions[i].FaceRight = target.x > minionPositions[i].x;
             }
+            PresentDepth();
             UpdateCamera(bounds, dt);
             // Sort the whole pack and player together: lower figures overlap the terrain and actors in front.
             for (var i = 1; i < fighterDepthOrder.Count; i++)
@@ -1176,22 +1242,23 @@ namespace IOSVN.TuTien.Core
             return new Vector2(Mathf.Clamp(position.x, -halfWidth, halfWidth), Mathf.Clamp(position.y, bottom, top));
         }
 
+        private void PresentDepth()
+        {
+            var field = worldLayer.rect.height;
+            var view = arena.rect.height;
+            if (hero != null) VlkBattlePresentation.SetFootScale(hero.Rect, VlkBattlePresentation.Role.Hero, playerPos.y, field, view);
+            if (monster != null) VlkBattlePresentation.SetFootScale(monster.Rect, monsterArtRole, monsterPos.y, field, view);
+            for (var i = 0; i < minions.Count && i < minionPositions.Count; i++)
+                VlkBattlePresentation.SetFootScale(minions[i].Rect, VlkBattlePresentation.Role.Small, minionPositions[i].y, field, view);
+        }
+
         private void UpdateCamera(Rect bounds, float dt)
         {
             if (worldLayer == null) return;
-            // Keep a broad safe area inside the phone view. Once the player crosses it,
-            // scroll the world smoothly and stop at the actual map boundary.
-            var view = arena.rect;
-            var deadZone = new Vector2(Mathf.Max(1f, view.width * .30f), Mathf.Max(1f, view.height * .12f));
-            var screenPosition = playerPos;
-            var target = new Vector2(
-                screenPosition.x - Mathf.Clamp(screenPosition.x, -deadZone.x, deadZone.x),
-                screenPosition.y - Mathf.Clamp(screenPosition.y, -deadZone.y, deadZone.y));
-            var maxPan = new Vector2(Mathf.Max(0f, (bounds.width - view.width) * .5f), Mathf.Max(0f, (bounds.height - view.height) * .5f));
-            target.x = Mathf.Clamp(target.x, -maxPan.x, maxPan.x);
-            target.y = Mathf.Clamp(target.y, -maxPan.y, maxPan.y);
+            var target = ArenaPanTarget(playerPos, arena.rect.size, bounds.size);
             cameraOffset = Vector2.SmoothDamp(cameraOffset, target, ref cameraVelocity, .24f, Mathf.Infinity, dt);
             worldLayer.anchoredPosition = -cameraOffset;
+            livingArena?.Track(playerPos, cameraOffset, bounds.size);
         }
 
         private static void SetCooldown(Image image, double leftMs, double totalMs)

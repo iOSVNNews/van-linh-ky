@@ -24,6 +24,11 @@ namespace IOSVN.TuTien.Core
         private const float AuthFormX = 520f;
         private const float AuthFormWidth = 720f;
         private const float AuthFieldHeight = 100f;
+        private const float EntryWidth = 705f;
+        private const float EntryX = 40f;
+        private const float EntryFormWidth = EntryWidth - EntryX * 2f;
+        private static readonly Color EntryJadeLight = new Color32(211, 232, 211, 255);
+        private static readonly Color EntryJadeDark = new Color32(126, 165, 144, 255);
 
         private static readonly Color AuthTextPrimary = new Color32(240, 231, 210, 255);
         private static readonly Color AuthTextSecondary = new Color32(184, 193, 202, 255);
@@ -50,53 +55,32 @@ namespace IOSVN.TuTien.Core
             var previousPassword = passwordInput != null ? passwordInput.text : (!createAccount ? savedPassword : string.Empty);
             var tabSwitch = authTabSwitch;
             authTabSwitch = false;
-            PrepareAccountScreen();
+            PrepareAccountScreen(true);
             passwordConfirmationInput = null;
 
-            var card = BuildAuthCard(!tabSwitch, createAccount ? AuthRegisterHeight : (string.IsNullOrEmpty(savedAccount) ? AuthCardHeight : AuthCardHeight + 50f));
-            var grow = authCardHeight - AuthCardHeight;
-            AuthBrandHeader(card,
-                createAccount ? "KHỞI ĐẦU\nTIÊN LỘ" : "CHÀO MỪNG\nĐẠO HỮU",
-                createAccount ? "Tạo tài khoản để lưu hành trình tu luyện trên mọi thiết bị." : "Đăng nhập để tiếp tục hành trình tu luyện của bạn.");
-            // Official game server info on the brand panel
-            var badgeY = 460f + grow;
-            var infoBox = AuthNode("ServerInfoBox", card, AuthBrandTextX, badgeY, AuthBrandTextWidth, 190f);
-            var infoFill = infoBox.gameObject.AddComponent<Image>();
-            ModernUi.Fill(infoFill, 18f);
-            infoFill.color = new Color32(2, 7, 12, 130);
-            var infoEdge = AuthImage(infoBox, "Edge", 0f, 0f, AuthBrandTextWidth, 190f);
-            ModernUi.Ring(infoEdge, 18f, 1.2f);
-            infoEdge.color = new Color32(240, 228, 204, 38);
-
-            AuthText(infoBox, "ServerLabel", "MÁY CHỦ CHÍNH THỨC", ModernUi.Bold, 20, AuthGoldAccent, TextAnchor.MiddleLeft, 22f, 16f, AuthBrandTextWidth - 44f, 26f);
-            AuthText(infoBox, "ServerLine1", "• Thế giới mở Quỷ Cốc Bát Hoang", ModernUi.Regular, 19, AuthTextSecondary, TextAnchor.MiddleLeft, 22f, 52f, AuthBrandTextWidth - 44f, 26f);
-            AuthText(infoBox, "ServerLine2", "• Tu tiên độ kiếp · Trảm yêu trừ ma", ModernUi.Regular, 19, AuthTextSecondary, TextAnchor.MiddleLeft, 22f, 84f, AuthBrandTextWidth - 44f, 26f);
-            AuthText(infoBox, "ServerLine3", "• Đấu pháp liên server & Bang phái", ModernUi.Regular, 19, AuthTextSecondary, TextAnchor.MiddleLeft, 22f, 116f, AuthBrandTextWidth - 44f, 26f);
-            AuthText(infoBox, "ServerLine4", "• Trực tuyến: tutien.iosvn.com.vn", ModernUi.Medium, 17, AuthTextTertiary, TextAnchor.MiddleLeft, 22f, 150f, AuthBrandTextWidth - 44f, 24f);
-
-            // Creating an account stacks three full-width fields, so a long password is readable while typing.
-            var top = createAccount ? 44f : 60f;
-            var row = createAccount ? 154f : 162f;
-            var first = createAccount ? 148f : 184f;
-            AuthTabs(card, AuthFormX, top, AuthFormWidth, createAccount ? 84f : 88f, createAccount, tabSwitch);
+            var card = BuildFrontDoor(!tabSwitch, createAccount ? 956f : 900f);
+            FrontDoorHeading(card, "Vạn Linh Ký", "HỒNG HOANG");
+            const float first = 233f;
+            const float row = 145f;
+            AuthTabs(card, EntryX, 153f, EntryFormWidth, 68f, createAccount, tabSwitch, true);
 
             emailInput = AuthField(card, "account", "Tài khoản hoặc email",
                 createAccount ? "3–24 ký tự không dấu, hoặc email" : "Nhập tên tài khoản hoặc email",
-                "user", AuthFormX, first, AuthFormWidth, false);
+                "user", EntryX, first, EntryFormWidth, false);
             emailInput.text = previousIdentity;
             emailInput.characterLimit = 254;
             AuthControl(emailInput);
 
             if (createAccount)
             {
-                passwordInput = AuthField(card, "password", "Mật khẩu", "Từ 6 ký tự trở lên", "lock", AuthFormX, first + row, AuthFormWidth, true);
-                passwordConfirmationInput = AuthField(card, "passwordConfirmation", "Nhập lại mật khẩu", "Nhập lại mật khẩu vừa đặt", "lock", AuthFormX, first + row * 2f, AuthFormWidth, true);
+                passwordInput = AuthField(card, "password", "Mật khẩu", "Từ 6 ký tự trở lên", "lock", EntryX, first + row, EntryFormWidth, true);
+                passwordConfirmationInput = AuthField(card, "passwordConfirmation", "Nhập lại mật khẩu", "Nhập lại mật khẩu vừa đặt", "lock", EntryX, first + row * 2f, EntryFormWidth, true);
                 passwordConfirmationInput.characterLimit = 128;
                 AuthControl(passwordConfirmationInput);
             }
             else
             {
-                passwordInput = AuthField(card, "password", "Mật khẩu", "Nhập mật khẩu", "lock", AuthFormX, first + row, AuthFormWidth, true);
+                passwordInput = AuthField(card, "password", "Mật khẩu", "Nhập mật khẩu", "lock", EntryX, first + row, EntryFormWidth, true);
                 if (!string.IsNullOrEmpty(previousPassword)) passwordInput.text = previousPassword;
             }
             passwordInput.characterLimit = 128;
@@ -114,19 +98,20 @@ namespace IOSVN.TuTien.Core
             if (passwordConfirmationInput != null) passwordConfirmationInput.onSubmit.AddListener(_ => SubmitAuth(true));
 
             status = AuthText(card, "AuthFeedback",
-                createAccount ? "Tạo tài khoản xong sẽ tự động lưu và đăng nhập vào game." : (!string.IsNullOrEmpty(savedAccount) ? "Tài khoản đã lưu trên thiết bị. Bấm Đăng nhập nhanh để vào game." : "Hồ sơ và nhân vật của bạn được lưu trên máy chủ game."),
-                ModernUi.Regular, 24, AuthTextSecondary, TextAnchor.MiddleLeft, AuthFormX + 4f, createAccount ? 606f : 500f, AuthFormWidth - 8f, createAccount ? 48f : 64f);
+                createAccount ? "Dùng tên tài khoản hoặc email." : "",
+                ModernUi.Regular, 22, AuthTextSecondary, TextAnchor.MiddleLeft, EntryX + 4f,
+                createAccount ? 672f : 522f, EntryFormWidth - 8f, 56f);
 
             var hasSaved = !createAccount && !string.IsNullOrEmpty(emailInput.text) && !string.IsNullOrEmpty(passwordInput.text);
-            var primaryLabel = createAccount ? "TẠO TÀI KHOẢN & VÀO GAME" : (hasSaved ? "ĐĂNG NHẬP NHANH" : "VÀO GAME");
-            authPrimaryButton = AuthPrimary(card, primaryLabel, AuthFormX, createAccount ? 662f : 576f, AuthFormWidth, () => SubmitAuth(createAccount));
+            var primaryLabel = createAccount ? "Tạo tài khoản" : (hasSaved ? "Đăng nhập nhanh" : "Đăng nhập");
+            authPrimaryButton = AuthPrimary(card, primaryLabel, EntryX, createAccount ? 739f : 586f, EntryFormWidth,
+                () => SubmitAuth(createAccount), true);
             AuthControl(authPrimaryButton);
+            AuthControl(AuthGhost(card, "Chơi ngoại tuyến", "road", EntryX, createAccount ? 860f : 707f,
+                EntryFormWidth, 68f, EnterOfflinePreview));
 
             if (!createAccount && hasSaved)
-            {
-                var changeAccount = AuthGhost(card, "Đổi tài khoản khác", "user", AuthFormX, 692f, AuthFormWidth, 72f, ClearSavedAccountFields);
-                AuthControl(changeAccount);
-            }
+                AuthControl(AuthGhost(card, "Đổi tài khoản", "user", EntryX, 784f, EntryFormWidth, 62f, ClearSavedAccountFields));
         }
 
         private void ClearSavedAccountFields()
@@ -142,31 +127,29 @@ namespace IOSVN.TuTien.Core
         private void ShowEmailVerification(string email, string message = null)
         {
             pendingVerificationEmail = email?.Trim();
-            PrepareAccountScreen();
-            var card = BuildAuthCard(true);
-            AuthBrandHeader(card, "XÁC MINH\nEMAIL", "Nhập mã 6 số vừa được gửi tới hộp thư của bạn để hoàn tất đăng ký.");
-            AuthText(card, "VerificationTip", "Không thấy thư? Hãy kiểm tra mục Spam hoặc gửi lại mã sau ít phút.",
-                ModernUi.Regular, 22, AuthTextTertiary, TextAnchor.LowerLeft, AuthBrandTextX, 560f, AuthBrandTextWidth, 120f);
+            PrepareAccountScreen(true);
+            var card = BuildFrontDoor(true, 880f);
+            FrontDoorHeading(card, "Xác minh email", "VẠN LINH KÝ");
 
-            var chip = AuthNode("VerificationTarget", card, AuthFormX, 60f, AuthFormWidth, 88f);
+            var chip = AuthNode("VerificationTarget", card, EntryX, 165f, EntryFormWidth, 88f);
             var chipFill = chip.gameObject.AddComponent<Image>();
             ModernUi.Fill(chipFill, 22f);
             chipFill.color = new Color32(255, 255, 255, 12);
             chipFill.raycastTarget = false;
-            var chipRing = AuthImage(chip, "Ring", 0f, 0f, AuthFormWidth, 88f);
+            var chipRing = AuthImage(chip, "Ring", 0f, 0f, EntryFormWidth, 88f);
             ModernUi.Ring(chipRing, 22f, 1.2f);
             chipRing.color = new Color32(255, 255, 255, 22);
             var chipIcon = AuthImage(chip, "Icon", 28f, 25f, 38f, 38f);
             chipIcon.sprite = ModernUi.Icon("mail");
             chipIcon.color = AuthGoldAccent;
-            var chipText = AuthText(chip, "Email", pendingVerificationEmail, ModernUi.SemiBold, 28, AuthTextPrimary, TextAnchor.MiddleLeft, 88f, 0f, AuthFormWidth - 116f, 88f);
+            var chipText = AuthText(chip, "Email", pendingVerificationEmail, ModernUi.SemiBold, 28, AuthTextPrimary, TextAnchor.MiddleLeft, 88f, 0f, EntryFormWidth - 116f, 88f);
             chipText.horizontalOverflow = HorizontalWrapMode.Wrap;
             chipText.verticalOverflow = VerticalWrapMode.Truncate;
             chipText.resizeTextForBestFit = true;
             chipText.resizeTextMinSize = 18;
             chipText.resizeTextMaxSize = 28;
 
-            verificationCodeInput = AuthField(card, "verificationCode", "Mã xác minh", "6 chữ số", "lock", AuthFormX, 190f, AuthFormWidth, false);
+            verificationCodeInput = AuthField(card, "verificationCode", "Mã xác minh", "6 chữ số", "lock", EntryX, 268f, EntryFormWidth, false);
             verificationCodeInput.contentType = InputField.ContentType.IntegerNumber;
             verificationCodeInput.characterLimit = 6;
             verificationCodeInput.keyboardType = TouchScreenKeyboardType.NumberPad;
@@ -174,12 +157,12 @@ namespace IOSVN.TuTien.Core
             verificationCodeInput.onSubmit.AddListener(_ => SubmitEmailVerification());
             AuthControl(verificationCodeInput);
 
-            status = AuthText(card, "AuthFeedback", "", ModernUi.Regular, 24, AuthTextSecondary, TextAnchor.MiddleLeft, AuthFormX + 4f, 346f, AuthFormWidth - 8f, 64f);
-            authPrimaryButton = AuthPrimary(card, "XÁC MINH VÀO GAME", AuthFormX, 426f, AuthFormWidth, SubmitEmailVerification);
+            status = AuthText(card, "AuthFeedback", "", ModernUi.Regular, 24, AuthTextSecondary, TextAnchor.MiddleLeft, EntryX + 4f, 416f, EntryFormWidth - 8f, 64f);
+            authPrimaryButton = AuthPrimary(card, "Xác minh", EntryX, 493f, EntryFormWidth, SubmitEmailVerification, true);
             AuthControl(authPrimaryButton);
-            var half = (AuthFormWidth - 20f) * .5f;
-            AuthControl(AuthGhost(card, "Gửi lại mã", "refresh", AuthFormX, 560f, half, 80f, ResendEmailVerification));
-            AuthControl(AuthGhost(card, "Về đăng nhập", "arrowLeft", AuthFormX + half + 20f, 560f, half, 80f, () => ShowLogin()));
+            var half = (EntryFormWidth - 20f) * .5f;
+            AuthControl(AuthGhost(card, "Gửi lại mã", "refresh", EntryX, 627f, half, 80f, ResendEmailVerification));
+            AuthControl(AuthGhost(card, "Về đăng nhập", "arrowLeft", EntryX + half + 20f, 627f, half, 80f, () => ShowLogin()));
             AuthFeedback(string.IsNullOrWhiteSpace(message) ? "Mã có hiệu lực trong 10 phút." : message);
         }
 
@@ -191,6 +174,51 @@ namespace IOSVN.TuTien.Core
         }
 
         // ---------------------------------------------------------------- card
+
+        private RectTransform BuildFrontDoor(bool intro, float height)
+        {
+            var viewport = AuthStretch("FrontDoorSafeViewport", content.transform);
+            // SafeArea already excludes the notch; the other half remains a full-height view of the painting.
+            viewport.anchorMin = Vector2.zero;
+            viewport.anchorMax = new Vector2(.55f, 1f);
+            var root = new GameObject("AuthRoot", typeof(RectTransform)).GetComponent<RectTransform>();
+            root.SetParent(viewport, false);
+            root.anchorMin = root.anchorMax = new Vector2(.5f, .5f);
+            root.sizeDelta = new Vector2(EntryWidth, height);
+            authCardRoot = root;
+            var fit = viewport.gameObject.AddComponent<UiFitScale>();
+            fit.target = root;
+            fit.size = root.sizeDelta;
+            fit.margin = .97f;
+            fit.maxScale = 1.05f;
+            fit.Apply();
+
+            var card = AuthStretch("FrontDoorLacquer", root);
+            var fill = card.gameObject.AddComponent<Image>();
+            ModernUi.Fill(fill, 23f);
+            UiGradient.Apply(fill, new Color32(17, 29, 30, 230), new Color32(9, 15, 19, 248));
+            fill.raycastTarget = false;
+            var edge = AuthImage(card, "BronzeLine", 0f, 0f, EntryWidth, height);
+            ModernUi.Ring(edge, 23f, 1.35f);
+            edge.color = new Color32(213, 176, 108, 112);
+            if (intro) UiIntro.Play(root, new Vector2(0f, -18f), .33f);
+            card.gameObject.AddComponent<UiAuthKeyboardShift>();
+            return card;
+        }
+
+        private void FrontDoorHeading(RectTransform card, string title, string kicker)
+        {
+            var eyebrow = AuthText(card, "FrontDoorKicker", kicker, ModernUi.SemiBold, 21,
+                AuthGoldAccent, TextAnchor.MiddleLeft, EntryX, 27f, EntryFormWidth, 35f);
+            eyebrow.raycastTarget = false;
+            var titleText = AuthText(card, "FrontDoorTitle", title, ModernUi.Display, 63,
+                AuthTextPrimary, TextAnchor.MiddleLeft, EntryX, 60f, EntryFormWidth, 83f);
+            titleText.resizeTextForBestFit = true;
+            titleText.resizeTextMinSize = 44;
+            titleText.resizeTextMaxSize = 63;
+            var rule = AuthImage(card, "TitleRule", EntryX, 138f, 82f, 2f);
+            rule.color = new Color32(212, 166, 91, 220);
+        }
 
         private RectTransform BuildAuthCard(bool intro, float height = AuthCardHeight)
         {
@@ -261,7 +289,7 @@ namespace IOSVN.TuTien.Core
 
         // ---------------------------------------------------------------- controls
 
-        private void AuthTabs(RectTransform card, float x, float y, float w, float h, bool createAccount, bool animate)
+        private void AuthTabs(RectTransform card, float x, float y, float w, float h, bool createAccount, bool animate, bool entrySkin = false)
         {
             var track = AuthNode("AuthTabs", card, x, y, w, h);
             var trackFill = track.gameObject.AddComponent<Image>();
@@ -276,7 +304,7 @@ namespace IOSVN.TuTien.Core
             var segment = (w - inset * 2f) * .5f;
             var indicator = AuthImage(track, "ActiveTab", inset + (createAccount ? segment : 0f), inset, segment, h - inset * 2f);
             ModernUi.Fill(indicator, 18f);
-            UiGradient.Apply(indicator, AuthGoldTop, AuthGoldBottom);
+            UiGradient.Apply(indicator, entrySkin ? EntryJadeLight : AuthGoldTop, entrySkin ? EntryJadeDark : AuthGoldBottom);
             var glow = ModernUi.Soft(indicator.rectTransform, 18f, new Color(.9f, .62f, .2f, .30f), new Vector2(0f, -5f), -12f);
             if (animate)
             {
@@ -381,7 +409,7 @@ namespace IOSVN.TuTien.Core
             return input;
         }
 
-        private Button AuthPrimary(RectTransform card, string label, float x, float y, float w, Action click)
+        private Button AuthPrimary(RectTransform card, string label, float x, float y, float w, Action click, bool entrySkin = false)
         {
             const float h = 104f;
             const float radius = 24f;
@@ -389,7 +417,7 @@ namespace IOSVN.TuTien.Core
             ModernUi.Soft(root, radius, new Color(.92f, .62f, .2f, .30f), new Vector2(0f, -10f), -10f);
             var fill = root.gameObject.AddComponent<Image>();
             ModernUi.Fill(fill, radius);
-            UiGradient.Apply(fill, AuthGoldTop, AuthGoldBottom);
+            UiGradient.Apply(fill, entrySkin ? EntryJadeLight : AuthGoldTop, entrySkin ? EntryJadeDark : AuthGoldBottom);
             var sheen = AuthImage(root, "Sheen", radius, 3f, w - radius * 2f, 2f);
             sheen.color = new Color(1f, 1f, 1f, .75f);
             UiGradient.Apply(sheen, new Color(1f, 1f, 1f, 0f), Color.white, true, true);

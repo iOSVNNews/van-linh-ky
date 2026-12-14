@@ -18,6 +18,7 @@ namespace IOSVN.TuTien.Core
         private Image[] openingMotes = Array.Empty<Image>();
         private float[] openingMotePhases = Array.Empty<float>();
         private bool startupIntroFinished;
+        private bool startupContentRequired;
         private bool startupPatchFinished;
         private bool startupPatchSucceeded;
         private string startupPatchMessage;
@@ -248,6 +249,11 @@ namespace IOSVN.TuTien.Core
                 return;
             }
             if (!startupPatchFinished) return;
+            if (startupContentRequired && !startupPatchSucceeded)
+            {
+                ShowStartupContentRetry();
+                return;
+            }
             ShowLogin(startupPatchSucceeded ? startupPatchMessage : "Không cập nhật được tài nguyên: " + startupPatchMessage);
         }
 

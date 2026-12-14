@@ -32,16 +32,20 @@ namespace IOSVN.TuTien.Core
         private RectTransform creatorTalentArea;
         private Text creatorTalentCount;
         private bool creatorEditingExisting;
+        private Texture2D creatorPortraits;
+        private static readonly Color32 CreatorInk = new Color32(12, 25, 29, 255);
+        private static readonly Color32 CreatorPaper = new Color32(234, 229, 211, 255);
+        private static readonly Color32 CreatorBronze = new Color32(181, 148, 88, 255);
         private static readonly string[][] CreatorGroups =
         {
             new[] { "preset" }, new[] { "fa", "ey", "br", "no", "mo", "bd", "ma" },
-            new[] { "ha", "to", "hat" }, new[] { "wp", "au" }
+            new[] { "ha" }, new[] { "to", "robeColors", "hat" }, new[] { "wp", "au" }
         };
-        private static readonly string[] CreatorGroupNames = { "Phong cách", "Gương mặt", "Tóc & y phục", "Binh khí & khí tức" };
+        private static readonly string[] CreatorGroupNames = { "Phong cách", "Gương mặt", "Tóc", "Trang phục", "Binh khí · Khí tức" };
 
         private sealed class CreatorCategory
         {
-            public string Key, Label;
+            public string Key, Label, PaletteHint;
             public string[] Colors, ColorLabels, Sliders, SliderLabels;
             public CultivatorFigure2D.Framing Preview, Thumb;
             public bool MaleOnly;
@@ -50,16 +54,17 @@ namespace IOSVN.TuTien.Core
         private static readonly CreatorCategory[] CreatorCategoriesV2 =
         {
             new CreatorCategory { Key = "preset", Label = "Phong cách", Preview = CultivatorFigure2D.Framing.Full, Thumb = CultivatorFigure2D.Framing.Bust },
-            new CreatorCategory { Key = "fa", Label = "Khuôn mặt", Colors = new[] { "sk" }, ColorLabels = new[] { "Màu da" }, Preview = CultivatorFigure2D.Framing.Head, Thumb = CultivatorFigure2D.Framing.Head },
-            new CreatorCategory { Key = "ey", Label = "Mắt", Colors = new[] { "ec" }, ColorLabels = new[] { "Màu mắt" }, Sliders = new[] { "ez", "es", "eh" }, SliderLabels = new[] { "Cỡ mắt", "Khoảng cách", "Cao thấp" }, Preview = CultivatorFigure2D.Framing.Head, Thumb = CultivatorFigure2D.Framing.Head },
-            new CreatorCategory { Key = "br", Label = "Lông mày", Colors = new[] { "hc" }, ColorLabels = new[] { "Màu mày / tóc" }, Sliders = new[] { "bh" }, SliderLabels = new[] { "Cao thấp" }, Preview = CultivatorFigure2D.Framing.Head, Thumb = CultivatorFigure2D.Framing.Head },
-            new CreatorCategory { Key = "no", Label = "Mũi", Sliders = new[] { "nh" }, SliderLabels = new[] { "Cao thấp" }, Preview = CultivatorFigure2D.Framing.Head, Thumb = CultivatorFigure2D.Framing.Head },
-            new CreatorCategory { Key = "mo", Label = "Miệng", Sliders = new[] { "mh" }, SliderLabels = new[] { "Cao thấp" }, Preview = CultivatorFigure2D.Framing.Head, Thumb = CultivatorFigure2D.Framing.Head },
+            new CreatorCategory { Key = "fa", Label = "Khuôn mặt", Colors = new[] { "sk" }, ColorLabels = new[] { "Màu da" }, Sliders = new[] { "fw", "fl" }, SliderLabels = new[] { "Rộng mặt", "Dài mặt" }, Preview = CultivatorFigure2D.Framing.Head, Thumb = CultivatorFigure2D.Framing.Head },
+            new CreatorCategory { Key = "ey", Label = "Đôi mắt", Colors = new[] { "ec" }, ColorLabels = new[] { "Màu mắt" }, Sliders = new[] { "ez", "ex", "es", "eh", "et" }, SliderLabels = new[] { "Cỡ mắt", "Rộng mắt", "Khoảng cách", "Cao thấp", "Độ nghiêng" }, Preview = CultivatorFigure2D.Framing.Head, Thumb = CultivatorFigure2D.Framing.Head },
+            new CreatorCategory { Key = "br", Label = "Lông mày", Colors = new[] { "hc" }, ColorLabels = new[] { "Màu mày / tóc" }, Sliders = new[] { "bh", "bs", "bw", "ba" }, SliderLabels = new[] { "Cao thấp", "Khoảng cách", "Dài mày", "Độ nghiêng" }, Preview = CultivatorFigure2D.Framing.Head, Thumb = CultivatorFigure2D.Framing.Head },
+            new CreatorCategory { Key = "no", Label = "Mũi", Sliders = new[] { "nh", "nw", "nl" }, SliderLabels = new[] { "Cao thấp", "Rộng mũi", "Dài mũi" }, Preview = CultivatorFigure2D.Framing.Head, Thumb = CultivatorFigure2D.Framing.Head },
+            new CreatorCategory { Key = "mo", Label = "Miệng", Sliders = new[] { "mh", "mw", "ml" }, SliderLabels = new[] { "Cao thấp", "Rộng miệng", "Độ đầy môi" }, Preview = CultivatorFigure2D.Framing.Head, Thumb = CultivatorFigure2D.Framing.Head },
             new CreatorCategory { Key = "bd", Label = "Râu", Colors = new[] { "hc" }, ColorLabels = new[] { "Màu râu / tóc" }, Preview = CultivatorFigure2D.Framing.Head, Thumb = CultivatorFigure2D.Framing.Head, MaleOnly = true },
             new CreatorCategory { Key = "ha", Label = "Kiểu tóc", Colors = new[] { "hc" }, ColorLabels = new[] { "Màu tóc" }, Preview = CultivatorFigure2D.Framing.Bust, Thumb = CultivatorFigure2D.Framing.Bust },
-            new CreatorCategory { Key = "ma", Label = "Ấn ký", Colors = new[] { "mc" }, ColorLabels = new[] { "Màu ấn ký" }, Preview = CultivatorFigure2D.Framing.Head, Thumb = CultivatorFigure2D.Framing.Head },
-            new CreatorCategory { Key = "to", Label = "Y phục", Colors = new[] { "oc", "tc" }, ColorLabels = new[] { "Màu áo", "Màu viền" }, Preview = CultivatorFigure2D.Framing.Full, Thumb = CultivatorFigure2D.Framing.Full },
-            new CreatorCategory { Key = "hat", Label = "Mũ / Quan", Colors = new[] { "hac" }, ColorLabels = new[] { "Màu mũ" }, Preview = CultivatorFigure2D.Framing.Bust, Thumb = CultivatorFigure2D.Framing.Bust },
+            new CreatorCategory { Key = "ma", Label = "Ấn ký", Colors = new[] { "mc" }, ColorLabels = new[] { "Màu ấn ký" }, Sliders = new[] { "ms", "mv" }, SliderLabels = new[] { "Cỡ ấn ký", "Cao thấp" }, Preview = CultivatorFigure2D.Framing.Head, Thumb = CultivatorFigure2D.Framing.Head },
+            new CreatorCategory { Key = "to", Label = "Kiểu áo", Preview = CultivatorFigure2D.Framing.Full, Thumb = CultivatorFigure2D.Framing.Full },
+            new CreatorCategory { Key = "robeColors", Label = "Màu áo", Colors = new[] { "oc", "tc" }, ColorLabels = new[] { "Thân áo", "Viền áo" }, PaletteHint = "Phối màu thân áo và họa tiết viền.", Preview = CultivatorFigure2D.Framing.Full },
+            new CreatorCategory { Key = "hat", Label = "Mũ & quan", Colors = new[] { "hac" }, ColorLabels = new[] { "Màu mũ" }, Preview = CultivatorFigure2D.Framing.Bust, Thumb = CultivatorFigure2D.Framing.Bust },
             new CreatorCategory { Key = "wp", Label = "Binh khí", Preview = CultivatorFigure2D.Framing.Full },
             new CreatorCategory { Key = "au", Label = "Khí tức", Colors = new[] { "auc" }, ColorLabels = new[] { "Màu khí" }, Preview = CultivatorFigure2D.Framing.Full },
         };
@@ -134,27 +139,36 @@ namespace IOSVN.TuTien.Core
                 if (worldView.Player != null && !worldReturnTile.HasValue) worldReturnTile = worldView.Player.Pos;
                 worldView.gameObject.SetActive(false);
             }
-            authBackdrop = LoginBackdrop.Create(backgroundRoot, Resources.Load<Texture2D>("Brand/LoginLandscapePixel"));
+            authBackdrop = LoginBackdrop.Create(backgroundRoot, Resources.Load<Texture2D>("Brand/VLKRedrawThanhVan"));
+            if (creatorPortraits == null) creatorPortraits = Resources.Load<Texture2D>("Brand/VLKCreatorPortraits");
             creatorStep = 0;
             if (editingExisting && hub.IsObject && hub["player"].IsObject)
             {
                 var savedLook = hub["player"]["look"].Str();
                 creatorLook = string.IsNullOrEmpty(savedLook) ? LookOf(hub["player"]) : LookSpec.Parse(savedLook);
                 gender = creatorLook.Get("g", hub["player"]["gender"].Str() == "nu" ? "f" : "m") == "f" ? "nu" : "nam";
-                creatorLook.Fill(BuildCreatorPreset(gender == "nu", 0));
+                // The API omits the preset id on custom looks; keep them recognisable as custom.
                 creatorPresetIndex = creatorLook.Int("preset", -1);
+                creatorLook.Fill(BuildCreatorPreset(gender == "nu", 0));
+                creatorLook.Set("preset", creatorPresetIndex);
                 creatorCategory = "fa";
             }
             else if (creatorLook == null) { creatorPresetIndex = 0; creatorLook = BuildCreatorPreset(gender == "nu", creatorPresetIndex); creatorCategory = "preset"; }
             else creatorLook.Fill(BuildCreatorPreset(creatorLook.Get("g") == "f", 0));
-            var root = Anchored("Creator", content.transform, Vector2.zero, Vector2.one, new Vector2(-30, 0), new Vector2(30, 0));
+            var root = Anchored("Creator", content.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             var background = root.gameObject.AddComponent<Image>();
-            ModernUi.Fill(background, 28f);
-            UiGradient.Apply(background, new Color32(22, 42, 44, 248), new Color32(9, 21, 27, 250));
+            ModernUi.Fill(background, 22f);
+            UiGradient.Apply(background, new Color32(20, 38, 40, 247), new Color32(9, 19, 24, 253));
             background.raycastTarget = false;
-            var inner = Anchored("Inner", root, Vector2.zero, Vector2.one, new Vector2(28, 24), new Vector2(-28, -24));
-            AnchoredText(inner, "Heading", creatorEditingExisting ? "DIỆN MẠO ĐẠO HỮU" : "KHỞI TẠO ĐẠO HỮU", ModernUi.Bold, 34, Cream, TextAnchor.UpperLeft,
-                new Vector2(0, .92f), new Vector2(.5f, 1), new Vector2(8, 0), new Vector2(-8, 0));
+            CreatorPanelBorder(root);
+            var inner = Anchored("Inner", root, Vector2.zero, Vector2.one, new Vector2(20, 18), new Vector2(-20, -18));
+            AnchoredText(inner, "Masthead", "VẠN LINH KÝ   /   THANH VÂN", ModernUi.SemiBold, 17, CreatorBronze, TextAnchor.MiddleLeft,
+                new Vector2(0, .969f), new Vector2(.49f, 1), Vector2.zero, Vector2.zero);
+            var heading = AnchoredText(inner, "Heading", creatorEditingExisting ? "Đổi diện mạo" : "Tạo nhân vật", ModernUi.Bold, 40, Cream, TextAnchor.MiddleLeft,
+                new Vector2(0, .91f), new Vector2(.49f, .967f), Vector2.zero, Vector2.zero);
+            heading.resizeTextForBestFit = true;
+            heading.resizeTextMinSize = 24;
+            heading.resizeTextMaxSize = 40;
             BuildCreatorAvatar(inner);
             BuildCreatorRight(inner);
             BuildCreatorFooter(inner);
@@ -164,26 +178,43 @@ namespace IOSVN.TuTien.Core
 
         private void BuildCreatorAvatar(RectTransform inner)
         {
-            var col = Anchored("AvatarCol", inner, new Vector2(0, .16f), new Vector2(.34f, .90f), Vector2.zero, Vector2.zero);
+            var col = Anchored("AvatarCol", inner, new Vector2(0, .20f), new Vector2(.36f, .90f), Vector2.zero, Vector2.zero);
             var panel = col.gameObject.AddComponent<Image>();
-            ModernUi.Fill(panel, 22f);
-            UiGradient.Apply(panel, new Color32(236, 232, 218, 255), new Color32(214, 220, 206, 255));
+            ModernUi.Fill(panel, 16f);
+            panel.color = CreatorInk;
             panel.raycastTarget = false;
-            var halo = Anchored("Halo", col, new Vector2(.02f, .10f), new Vector2(.98f, .98f), Vector2.zero, Vector2.zero).gameObject.AddComponent<Image>();
-            halo.sprite = InkUi.Cloud;
-            halo.color = new Color(.42f, .60f, .54f, .26f);
-            halo.raycastTarget = false;
-            var view = Anchored("Preview", col, new Vector2(.03f, .12f), new Vector2(.97f, .985f), Vector2.zero, Vector2.zero);
+
+            var view = Anchored("Preview", col, new Vector2(0, .14f), Vector2.one, new Vector2(3, 0), new Vector2(-3, -3));
             view.gameObject.AddComponent<RectMask2D>();
-            creatorZoom = Anchored("Zoom", view, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var art = Resources.Load<Texture2D>("Brand/VLKCreatorStudio");
+            if (art != null)
+            {
+                var scenery = Anchored("ThanhVanStudio", view, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+                var picture = scenery.gameObject.AddComponent<RawImage>();
+                picture.texture = art;
+                picture.raycastTarget = false;
+                var cover = scenery.gameObject.AddComponent<AspectRatioFitter>();
+                cover.aspectRatio = art.width / (float)art.height;
+                cover.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+            }
+            var grade = Anchored("SceneryGrade", view, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).gameObject.AddComponent<Image>();
+            UiGradient.Apply(grade, new Color32(10, 21, 25, 25), new Color32(12, 25, 29, 165));
+            grade.raycastTarget = false;
+
+            creatorZoom = Anchored("Zoom", view, new Vector2(.02f, 0), new Vector2(.98f, .94f), Vector2.zero, Vector2.zero);
             creatorFigure = CultivatorFigure2D.Create(creatorZoom, creatorLook);
             creatorFigure.SafePreview = true;
-            creatorMotionControls = Anchored("MotionControls", col, Vector2.zero, new Vector2(1, .11f), new Vector2(10, 8), new Vector2(-10, -2));
 
-            var nameRoot = Anchored("NameField", inner, new Vector2(0, .075f), new Vector2(.34f, .145f), new Vector2(4, 0), new Vector2(-4, 0));
+            var badge = Anchored("PreviewBadge", view, new Vector2(0, .90f), Vector2.one, new Vector2(10, 0), new Vector2(-10, -4));
+            AnchoredText(badge, "Label", "XEM TRƯỚC", ModernUi.SemiBold, 16, Cream, TextAnchor.UpperLeft,
+                Vector2.zero, Vector2.one, new Vector2(6, 0), Vector2.zero);
+            creatorMotionControls = Anchored("MotionControls", col, Vector2.zero, new Vector2(1, .14f), new Vector2(6, 3), new Vector2(-6, -2));
+            CreatorPanelBorder(col);
+
+            var nameRoot = Anchored("NameField", inner, new Vector2(0, .107f), new Vector2(.36f, .188f), Vector2.zero, Vector2.zero);
             var nameFill = nameRoot.gameObject.AddComponent<Image>();
             ModernUi.Fill(nameFill, 14f);
-            nameFill.color = new Color32(241, 244, 233, 255);
+            nameFill.color = CreatorPaper;
             nameInput = nameRoot.gameObject.AddComponent<InputField>();
             nameInput.targetGraphic = nameFill;
             nameInput.textComponent = AnchoredText(nameRoot, "Value", "", ModernUi.SemiBold, 25, new Color32(31, 56, 53, 255), TextAnchor.MiddleLeft,
@@ -201,24 +232,24 @@ namespace IOSVN.TuTien.Core
                 nameInput.text = Clean(hub["player"]["fullName"].Str(hub["player"]["name"].Str()));
                 nameInput.interactable = false;
             }
-            creatorGender = Anchored("Gender", inner, Vector2.zero, new Vector2(.34f, .063f), Vector2.zero, Vector2.zero);
+            creatorGender = Anchored("Gender", inner, Vector2.zero, new Vector2(.36f, .098f), Vector2.zero, Vector2.zero);
         }
 
         private void BuildCreatorRight(RectTransform inner)
         {
-            var area = Anchored("RightArea", inner, new Vector2(.355f, .16f), new Vector2(1, .90f), Vector2.zero, Vector2.zero);
+            var area = Anchored("RightArea", inner, new Vector2(.375f, .16f), new Vector2(1, .90f), Vector2.zero, Vector2.zero);
             creatorStepTabs = Anchored("StepTabs", inner, new Vector2(.52f, .915f), new Vector2(1, 1), Vector2.zero, new Vector2(0, -2));
             creatorAppearancePane = Anchored("Appearance", area, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            var listPanel = Anchored("CategoryPanel", creatorAppearancePane, new Vector2(0, .78f), Vector2.one, Vector2.zero, Vector2.zero);
+            var listPanel = Anchored("CategoryPanel", creatorAppearancePane, new Vector2(0, .74f), Vector2.one, Vector2.zero, Vector2.zero);
             var listFill = listPanel.gameObject.AddComponent<Image>();
             ModernUi.Fill(listFill, 20f);
             listFill.color = new Color32(14, 30, 34, 235);
             listFill.raycastTarget = false;
             creatorCategoryList = Anchored("Categories", listPanel, Vector2.zero, Vector2.one, new Vector2(8, 8), new Vector2(-8, -8));
-            var optionPanel = Anchored("OptionPanel", creatorAppearancePane, Vector2.zero, new Vector2(1, .76f), Vector2.zero, Vector2.zero);
+            var optionPanel = Anchored("OptionPanel", creatorAppearancePane, Vector2.zero, new Vector2(1, .72f), Vector2.zero, Vector2.zero);
             var optionFill = optionPanel.gameObject.AddComponent<Image>();
             ModernUi.Fill(optionFill, 22f);
-            optionFill.color = new Color32(251, 248, 239, 236);
+            optionFill.color = CreatorPaper;
             optionFill.raycastTarget = false;
             CreatorPanelBorder(optionPanel);
             creatorOptions = Anchored("Options", optionPanel, new Vector2(0, .24f), Vector2.one, new Vector2(14, 0), new Vector2(-14, -14));
@@ -231,10 +262,10 @@ namespace IOSVN.TuTien.Core
         {
             var panel = col.gameObject.AddComponent<Image>();
             ModernUi.Fill(panel, 24f);
-            panel.color = new Color32(251, 248, 239, 236);
+            panel.color = CreatorPaper;
             panel.raycastTarget = false;
             CreatorPanelBorder(col);
-            AnchoredText(col, "Title", "CĂN CƠ", ModernUi.Bold, 28, new Color32(46, 40, 38, 255), TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(22, -58), new Vector2(-20, -16));
+            AnchoredText(col, "Title", "CĂN CƠ", ModernUi.Bold, 28, new Color32(46, 40, 38, 255), TextAnchor.UpperLeft, new Vector2(0, .88f), new Vector2(1, 1), new Vector2(22, 0), new Vector2(-20, -10));
             if (creatorEditingExisting)
             {
                 creatorTalentArea = null;
@@ -245,18 +276,18 @@ namespace IOSVN.TuTien.Core
             elementNames = Names(currentCatalog?.he);
             sectIndex = Mathf.Clamp(sectIndex, 0, Math.Max(0, sectNames.Length - 1));
             elementIndex = Mathf.Clamp(elementIndex, 0, Math.Max(0, elementNames.Length - 1));
-            var sect = Anchored("Sect", col, new Vector2(0, 1), new Vector2(.5f, 1), new Vector2(22, -150), new Vector2(-12, -72));
+            var sect = Anchored("Sect", col, new Vector2(0, .68f), new Vector2(.5f, .87f), new Vector2(22, 0), new Vector2(-12, 0));
             CreatorCycler(sect, "Môn phái", () => sectNames.Length == 0 ? "—" : sectNames[sectIndex], d => { if (sectNames.Length > 0) sectIndex = (sectIndex + d + sectNames.Length) % sectNames.Length; });
-            var element = Anchored("Element", col, new Vector2(.5f, 1), new Vector2(1, 1), new Vector2(12, -150), new Vector2(-22, -72));
+            var element = Anchored("Element", col, new Vector2(.5f, .68f), new Vector2(1, .87f), new Vector2(12, 0), new Vector2(-22, 0));
             CreatorCycler(element, "Ngũ hành", () => elementNames.Length == 0 ? "—" : elementNames[elementIndex], d => { if (elementNames.Length > 0) elementIndex = (elementIndex + d + elementNames.Length) % elementNames.Length; });
-            creatorTalentCount = AnchoredText(col, "TalentTitle", "", ModernUi.SemiBold, 24, new Color32(60, 50, 44, 255), TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(22, -206), new Vector2(-18, -160));
-            creatorTalentArea = Anchored("Talents", col, new Vector2(0, 0), new Vector2(1, 1), new Vector2(16, 14), new Vector2(-16, -212));
+            creatorTalentCount = AnchoredText(col, "TalentTitle", "", ModernUi.SemiBold, 24, new Color32(60, 50, 44, 255), TextAnchor.MiddleLeft, new Vector2(0, .54f), new Vector2(1, .66f), new Vector2(22, 0), new Vector2(-18, 0));
+            creatorTalentArea = Anchored("Talents", col, Vector2.zero, new Vector2(1, .53f), new Vector2(16, 8), new Vector2(-16, 0));
         }
 
         private void BuildCreatorFooter(RectTransform inner)
         {
-            creatorFooter = Anchored("Footer", inner, new Vector2(.355f, 0), new Vector2(1, .145f), Vector2.zero, Vector2.zero);
-            statusMin = new Vector2(.355f, .145f); statusMax = new Vector2(1, .16f);
+            creatorFooter = Anchored("Footer", inner, new Vector2(.375f, 0), new Vector2(1, .105f), Vector2.zero, Vector2.zero);
+            statusMin = new Vector2(.39f, .11f); statusMax = new Vector2(.99f, .157f);
         }
 
         private void RefreshCreatorFooter()
@@ -456,12 +487,12 @@ namespace IOSVN.TuTien.Core
             ClearCreatorChildren(creatorGender);
             if (!editing)
             {
-                CreatorChip(creatorGender, "Nam", Vector2.zero, new Vector2(.28f, 1), gender != "nu", () => SetCreatorGender("nam"), true);
-                CreatorChip(creatorGender, "Nữ", new Vector2(.29f, 0), new Vector2(.57f, 1), gender == "nu", () => SetCreatorGender("nu"), true);
+                BuildCreatorPortraitCard(false, Vector2.zero, new Vector2(.33f, 1));
+                BuildCreatorPortraitCard(true, new Vector2(.33f, 0), new Vector2(.66f, 1));
             }
             else AnchoredText(creatorGender, "GenderLabel", gender == "nu" ? "Đạo hữu nữ" : "Đạo hữu nam", ModernUi.SemiBold, 23, Cream, TextAnchor.MiddleLeft,
                 Vector2.zero, new Vector2(.57f, 1), new Vector2(8, 0), Vector2.zero);
-            CreatorChip(creatorGender, "Ngẫu nhiên", new Vector2(.58f, 0), Vector2.one, false, RandomizeLook, true);
+            CreatorChip(creatorGender, "Ngẫu nhiên", new Vector2(.66f, 0), Vector2.one, false, RandomizeLook, true);
             // step tabs
             ClearCreatorChildren(creatorStepTabs);
             if (!editing)
@@ -476,6 +507,42 @@ namespace IOSVN.TuTien.Core
             else RefreshTalents();
         }
 
+        private void BuildCreatorPortraitCard(bool female, Vector2 min, Vector2 max)
+        {
+            var value = female ? "nu" : "nam";
+            var label = female ? "Nữ" : "Nam";
+            var selected = CreatorFemale == female;
+            if (creatorPortraits == null)
+            {
+                CreatorChip(creatorGender, label, min, max, selected, () => SetCreatorGender(value), true);
+                return;
+            }
+            var card = Anchored(female ? "PortraitFemale" : "PortraitMale", creatorGender, min, max, new Vector2(3, 3), new Vector2(-3, -3));
+            var rim = card.gameObject.AddComponent<Image>();
+            ModernUi.Fill(rim, 10f);
+            rim.color = selected ? CreatorBronze : new Color32(47, 71, 72, 255);
+            var window = Anchored("PortraitWindow", card, Vector2.zero, new Vector2(.52f, 1), new Vector2(4, 4), new Vector2(-1, -4));
+            window.gameObject.AddComponent<RectMask2D>();
+            var picture = Anchored("Illustration", window, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).gameObject.AddComponent<RawImage>();
+            picture.texture = creatorPortraits;
+            picture.uvRect = new Rect(female ? .59f : .15f, .43f, .32f, .51f);
+            picture.raycastTarget = false;
+            AnchoredText(card, "Label", label, ModernUi.Bold, 22, selected ? (Color)CreatorInk : Cream, TextAnchor.MiddleCenter,
+                new Vector2(.52f, 0), Vector2.one, Vector2.zero, Vector2.zero);
+            var button = card.gameObject.AddComponent<Button>();
+            button.targetGraphic = rim;
+            button.onClick.AddListener(() => SetCreatorGender(value));
+            card.gameObject.AddComponent<UiPressScale>();
+        }
+
+        private void OpenCreatorCategory(string key)
+        {
+            creatorCategory = key;
+            if (CurrentCategory().Preview == CultivatorFigure2D.Framing.Head ||
+                Array.IndexOf(CreatorGroups[3], key) >= 0) creatorMotion = "idle";
+            RefreshCreator();
+        }
+
         private void RefreshAppearancePane(CreatorCategory cat)
         {
             // category list
@@ -485,27 +552,49 @@ namespace IOSVN.TuTien.Core
             for (var g = 0; g < CreatorGroups.Length; g++)
             {
                 var index = g;
-                CreatorChip(creatorCategoryList, CreatorGroupNames[g], new Vector2(g / 4f, .5f), new Vector2((g + 1) / 4f, 1), group == g,
-                    () => { creatorCategory = CreatorGroups[index][0]; RefreshCreator(); }, true);
+                var groups = (float)CreatorGroups.Length;
+                CreatorChip(creatorCategoryList, CreatorGroupNames[g], new Vector2(g / groups, .46f), new Vector2((g + 1) / groups, 1), group == g,
+                    () => OpenCreatorCategory(CreatorGroups[index][0]), true);
             }
             var visible = new List<CreatorCategory>();
             foreach (var c in CreatorCategoriesV2) if (Array.IndexOf(CreatorGroups[group], c.Key) >= 0 && !(c.MaleOnly && CreatorFemale)) visible.Add(c);
             for (var i = 0; i < visible.Count; i++)
             {
                 var c = visible[i];
-                CreatorChip(creatorCategoryList, c.Label, new Vector2(i / (float)visible.Count, 0), new Vector2((i + 1f) / visible.Count, .48f),
-                    c.Key == creatorCategory, () => { creatorCategory = c.Key; RefreshCreator(); }, true);
+                CreatorChip(creatorCategoryList, c.Label, new Vector2(i / (float)visible.Count, 0), new Vector2((i + 1f) / visible.Count, .44f),
+                    c.Key == creatorCategory, () => OpenCreatorCategory(c.Key), true);
             }
             // option grid with live thumbnails
             ClearCreatorChildren(creatorOptions);
+            ClearCreatorChildren(creatorControls);
+            if (cat.PaletteHint != null)
+            {
+                // Dedicated palettes avoid squeezing the garment cards and expose every fabric colour.
+                creatorOptions.anchorMin = new Vector2(0, .76f);
+                creatorControls.anchorMax = new Vector2(1, .76f);
+                var hint = AnchoredText(creatorOptions, "PaletteHint", cat.PaletteHint, ModernUi.SemiBold, 25,
+                    CreatorInk, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+                hint.resizeTextForBestFit = true; hint.resizeTextMinSize = 15; hint.resizeTextMaxSize = 25;
+                var bands = cat.Colors.Length;
+                for (var i = 0; i < bands; i++)
+                    CreatorSwatches(Anchored("Colors" + i, creatorControls, new Vector2(0, 1f - (i + 1f) / bands),
+                        new Vector2(1, 1f - i / (float)bands), Vector2.zero, Vector2.zero),
+                        cat.ColorLabels[i], cat.Colors[i], true);
+                return;
+            }
             var names = NamesFor(cat.Key);
             var selected = SelectedIndex(cat.Key);
             var count = names.Length;
             var columns = count <= 4 ? 4 : count <= 6 ? 3 : 5;
             if (cat.Key == "wp" || cat.Key == "au") columns = 3;
             var rows = Mathf.CeilToInt(count / (float)columns);
-            var controlRows = (cat.Sliders?.Length ?? 0) + (cat.Colors?.Length ?? 0);
-            var controlHeight = controlRows == 0 ? .13f : controlRows == 1 ? .22f : Mathf.Min(.48f, .14f * controlRows);
+            var sliderCount = cat.Sliders?.Length ?? 0;
+            var colorCount = cat.Colors?.Length ?? 0;
+            // Two columns keep the full-width swatches and reset button reachable on shorter phones.
+            var sliderColumns = sliderCount >= 2 ? 2 : 1;
+            var sliderRows = (sliderCount + sliderColumns - 1) / sliderColumns;
+            var controlRows = sliderRows + colorCount + (sliderCount > 0 ? 1 : 0);
+            var controlHeight = controlRows == 0 ? .13f : controlRows == 1 ? .22f : Mathf.Min(.57f, .145f * controlRows);
             creatorOptions.anchorMin = new Vector2(0, controlHeight);
             creatorControls.anchorMax = new Vector2(1, controlHeight);
             for (var i = 0; i < count; i++)
@@ -517,13 +606,17 @@ namespace IOSVN.TuTien.Core
                 var cell = Anchored("Option" + i, creatorOptions, min, max, new Vector2(5, 5), new Vector2(-5, -5));
                 var fill = cell.gameObject.AddComponent<Image>();
                 ModernUi.Fill(fill, 14f);
-                fill.color = index == selected ? new Color32(214, 186, 120, 255) : new Color32(232, 228, 214, 255);
+                fill.color = index == selected ? new Color32(221, 193, 128, 255) : new Color32(207, 220, 212, 255);
                 var button = cell.gameObject.AddComponent<Button>();
                 button.targetGraphic = fill;
                 button.onClick.AddListener(() => ChooseOption(cat.Key, index));
                 cell.gameObject.AddComponent<UiPressScale>();
                 var frame = Anchored("Thumb", cell, new Vector2(0, .22f), Vector2.one, new Vector2(4, 0), new Vector2(-4, -4));
                 frame.gameObject.AddComponent<RectMask2D>();
+                var frameFill = frame.gameObject.AddComponent<Image>();
+                ModernUi.Fill(frameFill, 9f);
+                frameFill.color = index == selected ? new Color32(244, 223, 176, 255) : new Color32(220, 231, 223, 255);
+                frameFill.raycastTarget = false;
                 var look = cat.Key == "preset" ? BuildCreatorPreset(CreatorFemale, index) : LookSpec.Parse(creatorLook.ToString());
                 if (cat.Key != "preset") look.Set(cat.Key, cat.Key == "wp" ? CreatorWeaponStyles[index] : index);
                 var thumb = CultivatorFigure2D.Create(frame, look, cat.Thumb);
@@ -534,26 +627,44 @@ namespace IOSVN.TuTien.Core
                 label.resizeTextForBestFit = true; label.resizeTextMinSize = 12; label.resizeTextMaxSize = 18;
             }
             // sliders and colours
-            ClearCreatorChildren(creatorControls);
-            var sliderCount = cat.Sliders?.Length ?? 0;
-            var colorCount = cat.Colors?.Length ?? 0;
-            var rowsTotal = Mathf.Max(1, sliderCount + colorCount);
-            var row = 0;
-            for (var i = 0; i < sliderCount; i++, row++)
-                CreatorSlider(Anchored("Slider" + i, creatorControls, new Vector2(0, 1f - (row + 1f) / rowsTotal), new Vector2(1, 1f - row / (float)rowsTotal), Vector2.zero, Vector2.zero),
-                    cat.SliderLabels[i], cat.Sliders[i]);
-            for (var i = 0; i < colorCount; i++, row++)
+            var rowsTotal = Mathf.Max(1, controlRows);
+            for (var i = 0; i < sliderCount; i++)
+            {
+                var column = i % sliderColumns;
+                var row = i / sliderColumns;
+                CreatorSlider(Anchored("Slider" + i, creatorControls,
+                    new Vector2(column / (float)sliderColumns, 1f - (row + 1f) / rowsTotal),
+                    new Vector2((column + 1f) / sliderColumns, 1f - row / (float)rowsTotal),
+                    new Vector2(4, 0), new Vector2(-4, 0)), cat.SliderLabels[i], cat.Sliders[i]);
+            }
+            for (var i = 0; i < colorCount; i++)
+            {
+                var row = sliderRows + i;
                 CreatorSwatches(Anchored("Colors" + i, creatorControls, new Vector2(0, 1f - (row + 1f) / rowsTotal), new Vector2(1, 1f - row / (float)rowsTotal), Vector2.zero, Vector2.zero),
                     cat.ColorLabels[i], cat.Colors[i]);
-            if (rowsTotal == 1 && sliderCount + colorCount == 0)
-                AnchoredText(creatorControls, "Hint", cat.Key == "preset" ? "Chọn một phong cách rồi tinh chỉnh từng bộ phận ở danh mục bên trái." : "Chọn kiểu ở trên.",
+            }
+            if (sliderCount > 0)
+                CreatorChip(creatorControls, "Đặt lại tỷ lệ", new Vector2(.54f, 0), new Vector2(1, 1f / rowsTotal), false, () =>
+                {
+                    foreach (var key in cat.Sliders) creatorLook.Set(key, 10);
+                    creatorLook.Set("preset", -1);
+                    RefreshCreator();
+                });
+            else if (controlRows == 0)
+                AnchoredText(creatorControls, "Hint", cat.Key == "preset" ? "Chọn một mẫu rồi chỉnh mặt, tóc và trang phục." :
+                    cat.Key == "to" ? "Đổi kiểu áo không làm mất màu đã chọn." : "Chọn kiểu ở trên.",
                     ModernUi.Regular, 21, new Color32(70, 80, 76, 255), TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
         }
 
         private void CreatorSlider(RectTransform row, string label, string key)
         {
-            AnchoredText(row, "Label", label, ModernUi.SemiBold, 20, new Color32(50, 44, 40, 255), TextAnchor.MiddleLeft, Vector2.zero, new Vector2(.24f, 1), Vector2.zero, Vector2.zero);
-            var track = Anchored("Track", row, new Vector2(.26f, .5f), new Vector2(.97f, .5f), new Vector2(0, -6), new Vector2(0, 6));
+            var title = AnchoredText(row, "Label", label, ModernUi.SemiBold, 18, CreatorInk, TextAnchor.MiddleLeft, Vector2.zero, new Vector2(.33f, 1), Vector2.zero, Vector2.zero);
+            title.resizeTextForBestFit = true; title.resizeTextMinSize = 13; title.resizeTextMaxSize = 18;
+            var number = AnchoredText(row, "Value", "", ModernUi.SemiBold, 18, CreatorInk, TextAnchor.MiddleRight,
+                new Vector2(.872f, 0), Vector2.one, Vector2.zero, new Vector2(-2, 0));
+            var hit = Anchored("TrackHit", row, new Vector2(.36f, .08f), new Vector2(.85f, .92f), Vector2.zero, Vector2.zero);
+            hit.gameObject.AddComponent<Image>().color = Color.clear;
+            var track = Anchored("Track", hit, new Vector2(0, .5f), new Vector2(1, .5f), new Vector2(0, -5), new Vector2(0, 5));
             var trackImage = track.gameObject.AddComponent<Image>();
             ModernUi.Fill(trackImage, 6f);
             trackImage.color = new Color32(200, 190, 168, 255);
@@ -568,32 +679,49 @@ namespace IOSVN.TuTien.Core
             handleImage.sprite = InkUi.Glow;
             ModernUi.Fill(handleImage, 14f);
             handleImage.color = new Color32(60, 46, 30, 255);
-            var slider = row.gameObject.AddComponent<Slider>();
+            var slider = hit.gameObject.AddComponent<Slider>();
             slider.fillRect = fill;
             slider.handleRect = handle;
             slider.targetGraphic = handleImage;
             slider.direction = Slider.Direction.LeftToRight;
             slider.minValue = 0; slider.maxValue = 20; slider.wholeNumbers = true;
             slider.SetValueWithoutNotify(Mathf.Clamp(creatorLook.Int(key, 10), 0, 20));
+            number.text = FaceSliderLabel(slider.value);
             slider.onValueChanged.AddListener(v =>
             {
                 creatorLook.Set(key, Mathf.RoundToInt(v));
                 creatorLook.Set("preset", -1);
-                creatorFigure.SetLook(creatorLook);   // live, without rebuilding the panel under the finger
+                number.text = FaceSliderLabel(v);
+                creatorFigure.RefreshFaceProportions();   // live, without redressing the figure or rebuilding controls
             });
         }
 
-        private void CreatorSwatches(RectTransform row, string label, string key)
+        private static string FaceSliderLabel(float value)
         {
-            AnchoredText(row, "Label", label, ModernUi.SemiBold, 20, new Color32(50, 44, 40, 255), TextAnchor.MiddleLeft, Vector2.zero, new Vector2(.24f, 1), Vector2.zero, Vector2.zero);
+            var offset = Mathf.RoundToInt(value) - 10;
+            return offset > 0 ? "+" + offset : offset.ToString();
+        }
+
+        private void CreatorSwatches(RectTransform row, string label, string key, bool fullPalette = false)
+        {
+            var title = AnchoredText(row, "Label", label, ModernUi.SemiBold, 21, new Color32(50, 44, 40, 255),
+                TextAnchor.MiddleLeft, Vector2.zero, new Vector2(.24f, 1), Vector2.zero, Vector2.zero);
+            title.resizeTextForBestFit = true; title.resizeTextMinSize = 14; title.resizeTextMaxSize = 21;
             var palette = key == "sk" ? AvatarComposer.SkinColors : key == "hc" ? AvatarComposer.HairColors : key == "ec" ? AvatarComposer.EyeColors
                 : key == "auc" ? AvatarComposer.AuraColors : key == "mc" ? MarkColors : key == "hac" ? HatColors : AvatarComposer.ClothColors;
-            var count = Mathf.Min(palette.Length, 12);
+            var count = fullPalette ? palette.Length : Mathf.Min(palette.Length, 12);
+            var columns = fullPalette ? Mathf.Min(8, count) : count;
+            var rows = (count + columns - 1) / columns;
             var area = Anchored("Swatches", row, new Vector2(.26f, 0), Vector2.one, Vector2.zero, Vector2.zero);
             for (var i = 0; i < count; i++)
             {
                 var hex = palette[i];
-                var rect = Anchored("Swatch" + i, area, new Vector2(i / (float)count, .5f), new Vector2((i + 1f) / count, .5f), new Vector2(3, -18), new Vector2(-3, 18));
+                var x = i % columns;
+                var y = i / columns;
+                var rect = Anchored("Swatch" + i, area, fullPalette
+                    ? new Vector2(x / (float)columns, 1f - (y + 1f) / rows) : new Vector2(x / (float)columns, .5f),
+                    fullPalette ? new Vector2((x + 1f) / columns, 1f - y / (float)rows) : new Vector2((x + 1f) / columns, .5f),
+                    new Vector2(3, fullPalette ? 4 : -18), new Vector2(-3, fullPalette ? -4 : 18));
                 var fill = rect.gameObject.AddComponent<Image>();
                 ModernUi.Fill(fill, 10f);
                 fill.color = HeroSprites.ParseColor(hex, Color.gray);
@@ -634,7 +762,7 @@ namespace IOSVN.TuTien.Core
 
         private void SetCreatorGender(string value)
         {
-            if (creatorEditingExisting) return;
+            if (creatorEditingExisting || (gender == value && creatorLook != null)) return;
             gender = value == "nu" ? "nu" : "nam";
             creatorPresetIndex = 0;
             creatorCategory = "preset";
@@ -667,6 +795,10 @@ namespace IOSVN.TuTien.Core
             }
         }
 
+        private static readonly string[] FaceSliderKeys = {
+            "ez", "es", "eh", "bh", "nh", "mh", "fw", "fl", "ex", "et", "bs", "ba", "bw", "nw", "nl", "mw", "ml", "ms", "mv"
+        };
+
         private static readonly string[] PresetStyleKeys = { "fa", "ey", "br", "no", "mo", "bd", "ha", "to", "hat", "ma", "wp", "au" };
         private static readonly string[] PresetColorKeys = { "hc", "sk", "ec", "oc", "tc", "pc", "sc", "bc", "hac", "mc", "auc" };
 
@@ -683,7 +815,7 @@ namespace IOSVN.TuTien.Core
             for (var k = 0; k < PresetStyleKeys.Length && k < styles.Length; k++) look.Set(PresetStyleKeys[k], styles[k].Trim());
             for (var k = 0; k < PresetColorKeys.Length && k < colors.Length; k++) look.Set(PresetColorKeys[k], colors[k].Trim());
             if (female) look.Set("bd", 0);
-            foreach (var key in new[] { "ez", "es", "eh", "bh", "nh", "mh" }) look.Set(key, 10);
+            foreach (var key in FaceSliderKeys) look.Set(key, 10);
             return look;
         }
 
@@ -703,7 +835,7 @@ namespace IOSVN.TuTien.Core
             look.Set("ec", AvatarComposer.EyeColors[rng.Next(AvatarComposer.EyeColors.Length)]);
             look.Set("oc", AvatarComposer.ClothColors[rng.Next(AvatarComposer.ClothColors.Length)]);
             look.Set("auc", AvatarComposer.AuraColors[rng.Next(AvatarComposer.AuraColors.Length)]);
-            foreach (var key in new[] { "ez", "es", "eh", "bh", "nh", "mh" }) look.Set(key, 7 + rng.Next(7));
+            foreach (var key in FaceSliderKeys) look.Set(key, 7 + rng.Next(7));
             creatorLook = look;
             RefreshCreator();
         }

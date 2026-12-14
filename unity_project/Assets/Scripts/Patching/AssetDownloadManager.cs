@@ -57,6 +57,7 @@ namespace QuyCocBatHoang.Patching
             public string packageUrl;
             public bool forceUpdate;
             public long totalBytes;
+            public string assetSet;
             public List<BundleInfo> bundles = new List<BundleInfo>();
         }
 
@@ -73,6 +74,8 @@ namespace QuyCocBatHoang.Patching
         private string localSavePath;
         private bool isDownloading;
         private bool patchCheckStarted;
+        private bool requireCompletePack;
+        private AssetManifest activeManifest;
 
         private void Awake()
         {
@@ -96,10 +99,11 @@ namespace QuyCocBatHoang.Patching
             loadedBundles.Clear();
         }
 
-        public void Configure(string assetCdnBaseUrl, string gameApiBaseUrl = null)
+        public void Configure(string assetCdnBaseUrl, string gameApiBaseUrl = null, bool required = false)
         {
             cdnBaseUrl = string.IsNullOrWhiteSpace(assetCdnBaseUrl) ? "" : assetCdnBaseUrl.Trim().TrimEnd('/') + "/";
-            if (!string.IsNullOrWhiteSpace(gameApiBaseUrl)) apiBaseUrl = gameApiBaseUrl.Trim().TrimEnd('/');
+            apiBaseUrl = string.IsNullOrWhiteSpace(gameApiBaseUrl) ? "" : gameApiBaseUrl.Trim().TrimEnd('/');
+            requireCompletePack = required;
         }
 
         public void StartPatchCheck(Action<bool, string> finished = null)
@@ -110,7 +114,39 @@ namespace QuyCocBatHoang.Patching
                 return;
             }
             patchCheckStarted = true;
-            StartCoroutine(CheckVersionAndDownloadRoutine(finished));
+            StartCoroutine(RunPatchCheck(finished));
+        }
+
+        private IEnumerator RunPatchCheck(Action<bool, string> finished)
+        {
+            var succeeded = false;
+            string message = null;
+            using (var routine = (IDisposable)CheckVersionAndDownloadRoutine((ok, text) => { succeeded = ok; message = text; }))
+            {
+                var iterator = (IEnumerator)routine;
+                while (true)
+                {
+                    object next = null;
+                    bool pending;
+                    try
+                    {
+                        pending = iterator.MoveNext();
+                        if (pending) next = iterator.Current;
+                    }
+                    catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                    {
+                        Debug.LogWarning("Content storage: " + ex.Message);
+                        message = "Không lưu được dữ liệu. Kiểm tra dung lượng trống rồi thử lại.";
+                        OnDownloadFailed.Invoke(message);
+                        break;
+                    }
+                    if (!pending) break;
+                    yield return next;
+                }
+            }
+            patchCheckStarted = false;
+            isDownloading = false;
+            finished?.Invoke(succeeded, message);
         }
 
         private static bool IsVersionOlder(string current, string required)
@@ -128,10 +164,15 @@ namespace QuyCocBatHoang.Patching
         private IEnumerator CheckVersionAndDownloadRoutine(Action<bool, string> finished)
         {
             AssetManifest manifest = null;
-            Uri cdnUri = null;
+            TryGetCdnUri(cdnBaseUrl, out var cdnUri);
+            if (requireCompletePack && cdnUri == null)
+            {
+                Fail("Chưa có máy chủ tải dữ liệu hợp lệ cho bản này.", finished);
+                yield break;
+            }
 
             // 1. Check API endpoint if configured
-            if (!string.IsNullOrWhiteSpace(apiBaseUrl))
+            if (!requireCompletePack && !string.IsNullOrWhiteSpace(apiBaseUrl))
             {
                 OnStatusMessage.Invoke("Đang kiểm tra phiên bản từ máy chủ...");
                 using (var apiReq = UnityWebRequest.Get(apiBaseUrl + "/version?t=" + DateTime.UtcNow.Ticks))
@@ -147,24 +188,42 @@ namespace QuyCocBatHoang.Patching
             }
 
             // 2. Check CDN if manifest not loaded yet
-            if (manifest == null && !string.IsNullOrWhiteSpace(cdnBaseUrl) && Uri.TryCreate(cdnBaseUrl, UriKind.Absolute, out cdnUri))
+            if (manifest == null && cdnUri != null)
             {
                 OnStatusMessage.Invoke("Đang kiểm tra phiên bản tài nguyên...");
                 var manifestUrl = BuildUrl(cdnUri, versionManifestFile) + "?t=" + DateTime.UtcNow.Ticks;
                 using (var request = UnityWebRequest.Get(manifestUrl))
                 {
                     request.timeout = 15;
+                    request.redirectLimit = 0;
                     yield return request.SendWebRequest();
                     if (request.result == UnityWebRequest.Result.Success)
                     {
                         try { manifest = JsonUtility.FromJson<AssetManifest>(request.downloadHandler.text); }
-                        catch { /* invalid manifest */ }
+                        catch (ArgumentException) { /* invalid manifest */ }
+                        if (manifest == null && requireCompletePack)
+                        {
+                            Fail("Danh sách dữ liệu từ máy chủ không hợp lệ.", finished);
+                            yield break;
+                        }
                     }
                 }
             }
 
             if (manifest == null)
             {
+                if (requireCompletePack)
+                {
+                    if (HasVerifiedCachedPack())
+                    {
+                        OnStatusMessage.Invoke("Đã có đủ dữ liệu trên máy.");
+                        OnDownloadProgress.Invoke(1f, "100%");
+                        OnDownloadComplete.Invoke();
+                        finished?.Invoke(true, "Đã có đủ dữ liệu trên máy.");
+                    }
+                    else Fail("Chưa tải được danh sách dữ liệu. Kiểm tra mạng rồi thử lại.", finished);
+                    yield break;
+                }
                 const string fallbackMsg = "Tiếp tục với nội dung trong bản cài.";
                 OnStatusMessage.Invoke(fallbackMsg);
                 OnDownloadProgress.Invoke(1f, "Bản thử nghiệm");
@@ -201,6 +260,11 @@ namespace QuyCocBatHoang.Patching
             // 4. Minor update (update nhỏ / auto patch bundles)
             if (manifest.bundles == null || manifest.bundles.Count == 0)
             {
+                if (requireCompletePack)
+                {
+                    Fail("Máy chủ chưa có gói dữ liệu của bản này.", finished);
+                    yield break;
+                }
                 const string upToDateMessage = "Tài nguyên đã là bản mới nhất.";
                 OnStatusMessage.Invoke(upToDateMessage);
                 OnDownloadProgress.Invoke(1f, "Đã cập nhật");
@@ -209,6 +273,11 @@ namespace QuyCocBatHoang.Patching
                 yield break;
             }
 
+            if (cdnUri == null)
+            {
+                Fail("Chưa cấu hình nơi tải các gói dữ liệu.", finished);
+                yield break;
+            }
             if (!ValidateManifest(manifest, out var validationError))
             {
                 OnDownloadFailed.Invoke(validationError);
@@ -221,8 +290,7 @@ namespace QuyCocBatHoang.Patching
             foreach (var bundle in manifest.bundles)
             {
                 var localFile = Path.Combine(localSavePath, bundle.bundleName);
-                if (File.Exists(localFile) && new FileInfo(localFile).Length == bundle.size &&
-                    string.Equals(ComputeSha256(localFile), bundle.sha256, StringComparison.OrdinalIgnoreCase))
+                if (VerifiedFile(localFile, bundle))
                     continue;
                 queue.Add(bundle);
                 totalBytes += bundle.size;
@@ -230,6 +298,7 @@ namespace QuyCocBatHoang.Patching
 
             if (queue.Count == 0)
             {
+                RememberCompletePack(manifest);
                 PruneObsoleteBundles(manifest);
                 const string upToDateMessage = "Tài nguyên đã là bản mới nhất.";
                 OnStatusMessage.Invoke(upToDateMessage);
@@ -247,7 +316,8 @@ namespace QuyCocBatHoang.Patching
             foreach (var bundle in queue)
             {
                 var destination = Path.Combine(localSavePath, bundle.bundleName);
-                var temporary = destination + ".tmp";
+                // SHA-addressed partials avoid appending a second hash to already versioned names.
+                var temporary = Path.Combine(localSavePath, "part." + bundle.sha256.ToLowerInvariant() + ".tmp");
                 var bundleUrl = BuildUrl(cdnUri, bundle.bundleName);
                 var attempt = 0;
                 var bundleReady = false;
@@ -255,6 +325,14 @@ namespace QuyCocBatHoang.Patching
                 while (!bundleReady && attempt < 2)
                 {
                     var existingBytes = File.Exists(temporary) ? new FileInfo(temporary).Length : 0;
+                    if (existingBytes == bundle.size && VerifiedFile(temporary, bundle))
+                    {
+                        if (File.Exists(destination)) File.Delete(destination);
+                        File.Move(temporary, destination);
+                        completedBytes += bundle.size;
+                        bundleReady = true;
+                        break;
+                    }
                     if (existingBytes >= bundle.size)
                     {
                         File.Delete(temporary);
@@ -264,6 +342,7 @@ namespace QuyCocBatHoang.Patching
                     using (var request = UnityWebRequest.Get(bundleUrl))
                     {
                         request.timeout = 120;
+                        request.redirectLimit = 0;
                         request.downloadHandler = new DownloadHandlerFile(temporary, existingBytes > 0);
                         if (existingBytes > 0) request.SetRequestHeader("Range", "bytes=" + existingBytes + "-");
                         var operation = request.SendWebRequest();
@@ -279,6 +358,13 @@ namespace QuyCocBatHoang.Patching
                             yield return null;
                         }
 
+                        if (existingBytes > 0 && request.responseCode == 416)
+                        {
+                            request.Dispose();
+                            File.Delete(temporary);
+                            attempt++;
+                            continue;
+                        }
                         if (request.result != UnityWebRequest.Result.Success)
                         {
                             isDownloading = false;
@@ -292,14 +378,14 @@ namespace QuyCocBatHoang.Patching
                         // without append so a resumed partial file cannot become corrupted.
                         if (existingBytes > 0 && request.responseCode != 206)
                         {
+                            request.Dispose();
                             File.Delete(temporary);
                             attempt++;
                             continue;
                         }
                     }
 
-                    if (!File.Exists(temporary) || new FileInfo(temporary).Length != bundle.size ||
-                        !string.Equals(ComputeSha256(temporary), bundle.sha256, StringComparison.OrdinalIgnoreCase))
+                    if (!VerifiedFile(temporary, bundle))
                     {
                         File.Delete(temporary);
                         isDownloading = false;
@@ -326,6 +412,7 @@ namespace QuyCocBatHoang.Patching
             }
 
             isDownloading = false;
+            RememberCompletePack(manifest);
             PruneObsoleteBundles(manifest);
             const string completeMessage = "Đã tải và xác thực tài nguyên.";
             OnStatusMessage.Invoke(completeMessage);
@@ -390,7 +477,7 @@ namespace QuyCocBatHoang.Patching
             finished?.Invoke(asset, asset == null ? "Không tìm thấy tài nguyên " + assetName + "." : null);
         }
 
-        private static bool ValidateManifest(AssetManifest manifest, out string error)
+        private bool ValidateManifest(AssetManifest manifest, out string error)
         {
             error = null;
             if (manifest == null || manifest.version < 1 || manifest.bundles == null)
@@ -399,16 +486,165 @@ namespace QuyCocBatHoang.Patching
                 return false;
             }
             var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            long total = 0;
             foreach (var bundle in manifest.bundles)
             {
-                if (bundle == null || !IsSafeBundleName(bundle.bundleName) || bundle.size < 0 ||
-                    string.IsNullOrWhiteSpace(bundle.sha256) || bundle.sha256.Length != 64 || !names.Add(bundle.bundleName))
+                if (bundle == null || !IsSafeBundleName(bundle.bundleName) || bundle.size <= 0 ||
+                    bundle.bundleName.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase) ||
+                    string.IsNullOrWhiteSpace(bundle.sha256) || bundle.sha256.Length != 64 ||
+                    !Regex.IsMatch(bundle.sha256, @"\A[0-9a-fA-F]{64}\z") || !names.Add(bundle.bundleName))
                 {
                     error = "Manifest chứa tên gói, kích thước, SHA-256 không hợp lệ hoặc gói trùng tên.";
                     return false;
                 }
+                if (long.MaxValue - total < bundle.size)
+                {
+                    error = "Tổng dung lượng gói dữ liệu không hợp lệ.";
+                    return false;
+                }
+                total += bundle.size;
+            }
+            if (manifest.totalBytes > 0 && manifest.totalBytes != total)
+            {
+                error = "Tổng dung lượng trong danh sách tải không khớp.";
+                return false;
+            }
+            var requireArenaSet = manifest.assetSet == "realm-battle-art-v1";
+#if !UNITY_EDITOR
+            requireArenaSet |= requireCompletePack;
+#endif
+            if (requireArenaSet && (manifest.assetSet != "realm-battle-art-v1" || !HasCompleteBattleArt(manifest)))
+            {
+                error = "Danh sách tải thiếu địa hình hoặc tranh chiến trường.";
+                return false;
             }
             return true;
+        }
+
+        [Serializable] private sealed class BattleArtCatalog { public string[] files; }
+
+        private static bool HasCompleteBattleArt(AssetManifest manifest)
+        {
+            var data = Resources.Load<TextAsset>("VlkBattleArtCatalog");
+            if (data == null) return false;
+            var catalog = JsonUtility.FromJson<BattleArtCatalog>(data.text);
+            if (catalog?.files == null || catalog.files.Length == 0) return false;
+            var expected = new HashSet<string>(StringComparer.Ordinal) { "world_pham.png", "world_tien.png" };
+            foreach (var file in catalog.files) if (!expected.Add("battle." + file)) return false;
+            var covered = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var bundle in manifest.bundles)
+            {
+                if (!bundle.isRequired) continue;
+                var extension = Path.GetExtension(bundle.bundleName);
+                var suffix = "." + bundle.sha256.ToLowerInvariant() + extension;
+                if (!bundle.bundleName.EndsWith(suffix, StringComparison.Ordinal)) continue;
+                var key = bundle.bundleName.Substring(0, bundle.bundleName.Length - suffix.Length) + extension;
+                if (expected.Contains(key) && !covered.Add(key)) return false;
+            }
+            return covered.SetEquals(expected);
+        }
+
+        internal static bool TryGetCdnUri(string url, out Uri uri)
+        {
+            if (Uri.TryCreate(url, UriKind.Absolute, out uri) && string.IsNullOrEmpty(uri.UserInfo) &&
+                string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment))
+            {
+                if (uri.Scheme == Uri.UriSchemeHttps) return true;
+#if UNITY_EDITOR
+                if (uri.IsLoopback && uri.Scheme == Uri.UriSchemeHttp) return true;
+#endif
+            }
+            uri = null;
+            return false;
+        }
+
+        private void Fail(string message, Action<bool, string> finished)
+        {
+            OnDownloadFailed.Invoke(message);
+            finished?.Invoke(false, message);
+        }
+
+        [Serializable] private sealed class VerifiedPack
+        {
+            public string source;
+            public AssetManifest manifest;
+        }
+
+        private string CacheManifestPath => Path.Combine(Application.persistentDataPath, "verified-content-pack.json");
+
+        private void RememberCompletePack(AssetManifest manifest)
+        {
+            activeManifest = manifest;
+            if (!requireCompletePack) return;
+            try
+            {
+                File.WriteAllText(CacheManifestPath, JsonUtility.ToJson(new VerifiedPack
+                {
+                    source = cdnBaseUrl,
+                    manifest = manifest
+                }));
+            }
+            catch (IOException ex) { Debug.LogWarning("Could not save the verified content manifest: " + ex.Message); }
+            catch (UnauthorizedAccessException ex) { Debug.LogWarning("Cannot write the verified content manifest: " + ex.Message); }
+        }
+
+        private bool HasVerifiedCachedPack()
+        {
+            try
+            {
+                if (!File.Exists(CacheManifestPath)) return false;
+                var entry = JsonUtility.FromJson<VerifiedPack>(File.ReadAllText(CacheManifestPath));
+                if (entry == null || entry.source != cdnBaseUrl || !ValidateManifest(entry.manifest, out _) ||
+                    entry.manifest.bundles.Count == 0 || IsVersionOlder(Application.version, entry.manifest.minAppVersion)) return false;
+                foreach (var bundle in entry.manifest.bundles)
+                    if (!VerifiedFile(Path.Combine(localSavePath, bundle.bundleName), bundle)) return false;
+                activeManifest = entry.manifest;
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException)
+            {
+                return false;
+            }
+        }
+
+        internal byte[] ReadVerifiedRealmTerrain(string realmId)
+        {
+            if (realmId != "world_pham" && realmId != "world_tien") return null;
+            return ReadVerifiedPicture(realmId, false);
+        }
+
+        internal byte[] ReadVerifiedBattleArt(string artKey)
+        {
+            if (string.IsNullOrEmpty(artKey) || !Regex.IsMatch(artKey, @"\A[A-Za-z0-9_-]{1,48}\z")) return null;
+            return ReadVerifiedPicture("battle." + artKey, true);
+        }
+
+        private byte[] ReadVerifiedPicture(string key, bool battle)
+        {
+            if (activeManifest?.bundles == null) return null;
+            foreach (var entry in activeManifest.bundles)
+            {
+                var extension = Path.GetExtension(entry.bundleName);
+                if (extension != ".png" && !(battle && extension == ".jpg")) continue;
+                if (!string.Equals(entry.bundleName, key + "." + entry.sha256.ToLowerInvariant() + extension, StringComparison.Ordinal))
+                    continue;
+                if (battle && entry.size > 20_000_000) return null;
+                try { return File.ReadAllBytes(Path.Combine(localSavePath, entry.bundleName)); }
+                catch (IOException) { return null; }
+                catch (UnauthorizedAccessException) { return null; }
+            }
+            return null;
+        }
+
+        private static bool VerifiedFile(string path, BundleInfo info)
+        {
+            try
+            {
+                return File.Exists(path) && new FileInfo(path).Length == info.size &&
+                    string.Equals(ComputeSha256(path), info.sha256, StringComparison.OrdinalIgnoreCase);
+            }
+            catch (IOException) { return false; }
+            catch (UnauthorizedAccessException) { return false; }
         }
 
         private static bool IsSafeBundleName(string value) =>

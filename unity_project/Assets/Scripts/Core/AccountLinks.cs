@@ -127,7 +127,5 @@ namespace IOSVN.TuTien.Core
             });
         }
 
-        private void OnApplicationFocus(bool focus) { if (focus && accountLinksOpen) RefreshAccountProfile(); }
-        private void OnApplicationPause(bool paused) { if (!paused && accountLinksOpen) RefreshAccountProfile(); }
     }
 }

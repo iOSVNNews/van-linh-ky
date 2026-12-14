@@ -80,6 +80,16 @@ namespace IOSVN.TuTien.Core
         private Sprite[] frames;
         private float attackUntil;
         private float hitUntil;
+        private VlkHuntPaintPose paintedPose;
+
+        internal void SetPaintedHuntMonster(Sprite sprite, string id)
+        {
+            target = GetComponent<Image>();
+            frames = null;
+            target.sprite = sprite;
+            paintedPose = gameObject.AddComponent<VlkHuntPaintPose>();
+            paintedPose.SetSpecies(id);
+        }
 
         public void SetMonster(string id)
         {
@@ -88,8 +98,16 @@ namespace IOSVN.TuTien.Core
             if (target != null && frames != null && frames.Length > 0) target.sprite = frames[0];
         }
 
-        public void Attack() { attackUntil = Time.unscaledTime + .34f; }
-        public void Hit() { hitUntil = Time.unscaledTime + .28f; }
+        public void Attack()
+        {
+            if (paintedPose != null) { paintedPose.Attack(); return; }
+            attackUntil = Time.unscaledTime + .34f;
+        }
+        public void Hit()
+        {
+            if (paintedPose != null) { paintedPose.Hit(); return; }
+            hitUntil = Time.unscaledTime + .28f;
+        }
 
         private void Update()
         {

@@ -8,7 +8,7 @@ namespace IOSVN.TuTien.Core
 {
     /// <summary>
     /// "Ngoài thành": the painted province map with the player character, roaming monsters and
-    /// world bosses, cities, secret realms (bí cảnh) and the main HUD (Quỷ Cốc Bát Hoang layout).
+    /// world bosses, cities, secret realms (bí cảnh) and the Vạn Linh Ký travel HUD.
     /// </summary>
     public sealed partial class PrototypeBootstrap
     {
@@ -141,7 +141,11 @@ namespace IOSVN.TuTien.Core
             try { BuildWorldLabels(data); }
             catch (Exception ex) { Debug.LogWarning("BuildWorldLabels error: " + ex.Message); }
 
-            try { SyncWorldMonsters(hub["worldMonsters"]); }
+            try
+            {
+                if (offlinePreview) hub.Set("worldMonsters", BuildOfflineProvinceMonsters(data));
+                SyncWorldMonsters(hub["worldMonsters"]);
+            }
             catch (Exception ex) { Debug.LogWarning("SyncWorldMonsters error: " + ex.Message); }
 
             // cultivators (NPCs) are met inside the cities, not out on the map
@@ -170,7 +174,7 @@ namespace IOSVN.TuTien.Core
             {
                 var t = worldReturnTile.Value;
                 var open = data.NearestOpen(new Vector2Int(Mathf.RoundToInt(t.x), Mathf.RoundToInt(t.y)), 40);
-                if (!data.IsBlocked(open.x, open.y)) return open;
+                if (offlinePreview ? CanResumeOfflineTile(data, open) : !data.IsBlocked(open.x, open.y)) return open;
             }
             if (offlinePreview && PlayerPrefs.HasKey("tt_offline_world_x"))
             {
@@ -178,18 +182,26 @@ namespace IOSVN.TuTien.Core
                 if (WorldIdForProvince(savedMap) == data.id && PlayerPrefs.GetInt("tt_world_layout", 1) == WorldLayoutRev)
                 {
                     var cell = new Vector2Int(PlayerPrefs.GetInt("tt_offline_world_x"), PlayerPrefs.GetInt("tt_offline_world_y"));
-                    if (data.InBounds(cell.x, cell.y) && !data.IsBlocked(cell.x, cell.y)) return cell;
+                    if (CanResumeOfflineTile(data, cell)) return cell;
                 }
             }
             var pos = player["worldPosition"];
             if (pos.IsObject && WorldIdForProvince(pos["mapId"].Str()) == data.id && PlayerPrefs.GetInt("tt_world_layout", 1) == WorldLayoutRev)
             {
                 var cell = new Vector2Int(pos["x"].Int(), pos["y"].Int());
-                if (data.InBounds(cell.x, cell.y) && !data.IsBlocked(cell.x, cell.y)) return cell;
+                if (offlinePreview ? CanResumeOfflineTile(data, cell) : data.InBounds(cell.x, cell.y) && !data.IsBlocked(cell.x, cell.y)) return cell;
             }
             var town = data.Town(townId);
             if (town?.spawn != null && town.spawn.Length >= 2) return data.NearestOpen(new Vector2Int(town.spawn[0], town.spawn[1]));
             return data.NearestOpen(new Vector2Int(data.w / 2, data.h / 2), 20);
+        }
+
+        private bool CanResumeOfflineTile(WorldMapData data, Vector2Int tile)
+        {
+            if (!data.InBounds(tile.x, tile.y) || data.IsBlocked(tile.x, tile.y)) return false;
+            var region = data.RegionAt(tile.x, tile.y);
+            return region != null && VlkOfflineProgression.CanEnter(offlineProgress.realmIndex,
+                RegionRealmMin(region.id), data.worldId == "world_tien");
         }
 
         private static string WorldIdForProvince(string mapId)
@@ -200,7 +212,7 @@ namespace IOSVN.TuTien.Core
         }
 
         /// <summary>Keep the cultivator readable on an iPhone while cities still dominate the landscape.</summary>
-        private static readonly Vector2 HeroSize = new Vector2(80f, 124f);
+        private static readonly Vector2 HeroSize = new Vector2(80f, ProvinceWorld.HeroFrameHeight);
 
         /// <summary>The player's layered look (creator look, or one derived from the legacy appearance).</summary>
         private static LookSpec LookOf(J player)
@@ -314,6 +326,52 @@ namespace IOSVN.TuTien.Core
 
         // ------------------------------------------------------------------ monsters & bosses
 
+        private List<object> BuildOfflineProvinceMonsters(WorldMapData data)
+        {
+            var result = new List<object>();
+            var ascendedWorld = data.worldId == "world_tien";
+            var addedRegions = new HashSet<string>(StringComparer.Ordinal);
+            // Keep the current town when multiple towns share a province.
+            var orderedTowns = new List<J> { hub["town"] };
+            foreach (var town in hub["allTowns"].Items) orderedTowns.Add(town);
+            foreach (var town in orderedTowns)
+            {
+                var townId = town["id"].Str();
+                var mapId = town["mapId"].Str();
+                if (string.IsNullOrEmpty(townId) || string.IsNullOrEmpty(mapId) || !town["monsterPool"].IsList ||
+                    addedRegions.Contains(mapId) || WorldIdForProvince(mapId) != data.worldId ||
+                    !VlkOfflineProgression.CanEnter(offlineProgress.realmIndex, RegionRealmMin(mapId), ascendedWorld))
+                    continue;
+                if (Array.Find(data.zones, zone => zone != null && zone.townId == townId) == null) continue;
+                var minor = 0;
+                var major = 0;
+                var seen = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var id in town["monsterPool"].Items)
+                {
+                    var monster = FindOfflineMonster(id.Str());
+                    if (monster == null || monster.realm > offlineProgress.realmIndex + 1 ||
+                        (monster.small ? minor >= 4 : major >= 2) || !seen.Add(monster.id)) continue;
+                    if (monster.small) minor++; else major++;
+                    result.Add(new Dictionary<string, object>
+                    {
+                        ["uid"] = "offline:" + townId + ":" + monster.id,
+                        ["townId"] = townId,
+                        ["mapId"] = mapId,
+                        ["monsterId"] = monster.id,
+                        ["name"] = monster.name,
+                        ["hp"] = Mathf.Max(1, monster.hp),
+                        ["maxHp"] = Mathf.Max(1, monster.hp),
+                        ["atk"] = monster.atk,
+                        ["realm"] = monster.realm,
+                        ["isBoss"] = !monster.small,
+                        ["isWorldBoss"] = monster.worldBoss
+                    });
+                }
+                if (minor + major > 0) addedRegions.Add(mapId);
+            }
+            return result;
+        }
+
         private static bool IsBossMonster(J m) => m["isBoss"].Bool() || m["isWorldBoss"].Bool() || m["isBeastTideBoss"].Bool() || m["isInvasion"].Bool();
 
         private void SyncWorldMonsters(J list)
@@ -324,7 +382,7 @@ namespace IOSVN.TuTien.Core
             {
                 var uid = m["uid"].Str();
                 if (string.IsNullOrEmpty(uid) || (m.Has("isSpawned") && !m["isSpawned"].Bool())) continue;
-                if (m["townId"].Str() != hub["town"]["id"].Str() && !IsBossMonster(m)) continue;
+                if (!offlinePreview && m["townId"].Str() != hub["town"]["id"].Str() && !IsBossMonster(m)) continue;
                 seen.Add(uid);
                 if (worldMonsterActors.TryGetValue(uid, out var existing) && existing.Rect != null)
                 {
@@ -342,7 +400,8 @@ namespace IOSVN.TuTien.Core
                     tile = new Vector2(zone.x + 1 + rng.Next(Math.Max(1, zone.w - 2)), zone.y + 1 + rng.Next(Math.Max(1, zone.h - 2)));
                     // Small beasts keep to their ground. A great beast ranges further the higher its realm,
                     // and a world boss walks the whole province.
-                    if (m["isWorldBoss"].Bool()) range = new RectInt(10, 10, Mathf.Max(1, worldData.w - 20), Mathf.Max(1, worldData.h - 20));
+                    if (offlinePreview) range = new RectInt(zone.x, zone.y, zone.w, zone.h);
+                    else if (m["isWorldBoss"].Bool()) range = new RectInt(10, 10, Mathf.Max(1, worldData.w - 20), Mathf.Max(1, worldData.h - 20));
                     else if (boss)
                     {
                         var reach = 24 + Mathf.Min(48, m["realm"].Int() * 3);
@@ -360,8 +419,10 @@ namespace IOSVN.TuTien.Core
                     range = new RectInt(center.x - 8, center.y - 4, 16, 10);
                 }
                 tile = worldData.NearestOpen(new Vector2Int(Mathf.RoundToInt(tile.x), Mathf.RoundToInt(tile.y)));
-                var art = ArtSprites.MonsterFrames(m["monsterId"].Str());
-                var sprite = MonsterSprite(m["monsterId"].Str());
+                var monsterId = m["monsterId"].Str();
+                var fauna = offlinePreview ? VlkHuntFauna.Find(zone?.regionId ?? worldData.Town(m["townId"].Str())?.regionId, monsterId) : null;
+                var art = fauna == null ? ArtSprites.MonsterFrames(monsterId) : null;
+                var sprite = fauna ?? MonsterSprite(monsterId);
                 var size = boss ? new Vector2(140, 140) : new Vector2(86, 86);
                 var name = Clean(m["name"].Str());
                 var displayName = (boss ? "Boss · " : "") + name + (boss ? " · " + WorldMonsterRealm(m) : "");
@@ -438,10 +499,10 @@ namespace IOSVN.TuTien.Core
 
         private void OpenAscensionGate(WorldPoi poi)
         {
-            var ascended = hub["player"]["ascended"].Bool() || (offlinePreview && offlineProgress.realmIndex >= 11);
+            var ascended = offlinePreview ? VlkOfflineProgression.IsAscended(offlineProgress.realmIndex) : hub["player"]["ascended"].Bool();
             if (!ascended)
             {
-                Toast("Hãy hoàn thành nghi thức Phi Thăng trong mục Nhân vật trước khi qua cổng.", true);
+                Toast(offlinePreview ? "Đạt Bán Tiên để mở Cổng Phi Thăng ngoại tuyến." : "Hãy hoàn thành nghi thức Phi Thăng trong mục Nhân vật trước khi qua cổng.", true);
                 return;
             }
             var enteringImmortal = worldData?.worldId == "world_pham";
@@ -453,9 +514,8 @@ namespace IOSVN.TuTien.Core
         {
             if (offlinePreview)
             {
-                var target = FirstTownForMap(poi.targetMapId);
-                if (target.IsNull) { Toast("Chưa tìm thấy thành trấn ở châu bên kia cổng.", true); return; }
-                SetOfflineWorldDestination(target, poi.targetMapId, poi.x, poi.y);
+                var destination = FindOfflineGate(poi.targetMapId, "province_gate", poi.gateId);
+                if (!CrossOfflineGate(poi.targetMapId, destination)) return;
                 Toast("Cổng dịch chuyển miễn phí đưa đạo hữu sang " + Clean(RegionById(poi.targetMapId)?.name ?? poi.label) + ".");
                 return;
             }
@@ -479,13 +539,9 @@ namespace IOSVN.TuTien.Core
         {
             if (offlinePreview)
             {
+                if (!VlkOfflineProgression.IsAscended(offlineProgress.realmIndex)) return;
                 var targetMapId = worldData?.worldId == "world_pham" ? "map_9" : "map_8";
-                var targetTown = FirstTownForMap(targetMapId);
-                if (targetTown.IsNull) { Toast("Chưa tìm thấy đầu cổng bên kia.", true); return; }
-                var x = targetMapId == "map_9" ? 14 : 502;
-                var y = targetMapId == "map_9" ? 80 : 400;
-                hub["player"].Set("ascended", true);
-                SetOfflineWorldDestination(targetTown, targetMapId, x, y);
+                if (!CrossOfflineGate(targetMapId, FindOfflineGate(targetMapId, "ascension_gate"))) return;
                 Toast("Cổng Phi Thăng đưa đạo hữu sang " + (targetMapId == "map_9" ? "Tiên Giới" : "Phàm Giới") + ".");
                 return;
             }
@@ -505,6 +561,28 @@ namespace IOSVN.TuTien.Core
             });
         }
 
+        private static WorldPoi FindOfflineGate(string mapId, string kind, string gateId = null)
+        {
+            var data = WorldMapData.LoadWorldForProvince(mapId);
+            foreach (var gate in data?.pois ?? Array.Empty<WorldPoi>())
+                if (gate != null && gate.kind == kind && gate.regionId == mapId && gate.gateId == gateId) return gate;
+            return null;
+        }
+
+        private bool CrossOfflineGate(string mapId, WorldPoi destination)
+        {
+            var data = WorldMapData.LoadWorldForProvince(mapId);
+            if (destination == null || data == null) { Toast("Chưa tìm thấy đầu cổng bên kia.", true); return false; }
+            if (!VlkOfflineProgression.CanEnter(offlineProgress.realmIndex, RegionRealmMin(mapId), data.worldId == "world_tien"))
+            { Toast("Chưa đủ cảnh giới để qua cổng.", true); return false; }
+            var targetTown = FirstTownForMap(mapId);
+            var tile = new Vector2Int(destination.x, destination.y);
+            if (targetTown.IsNull || !CanResumeOfflineTile(data, tile))
+            { Toast("Đầu cổng bên kia chưa có điểm đến hợp lệ.", true); return false; }
+            SetOfflineWorldDestination(targetTown, mapId, tile.x, tile.y);
+            return true;
+        }
+
         private void SetOfflineWorldDestination(J targetTown, string mapId, int x, int y)
         {
             offlineProgress.currentTownId = targetTown["id"].Str();
@@ -522,7 +600,7 @@ namespace IOSVN.TuTien.Core
                     if (town != null && town.id == targetTown["id"].Str()) { town.mapId = mapId; offlinePreviewState.town = town; break; }
                 if (offlinePreviewState.player != null)
                 {
-                    offlinePreviewState.player.ascended = true;
+                    offlinePreviewState.player.ascended = VlkOfflineProgression.IsAscended(offlineProgress.realmIndex);
                     if (offlinePreviewState.player.worldPosition == null) offlinePreviewState.player.worldPosition = new WorldMapPosition();
                     offlinePreviewState.player.worldPosition.mapId = mapId;
                     offlinePreviewState.player.worldPosition.x = x;
@@ -530,8 +608,13 @@ namespace IOSVN.TuTien.Core
                 }
                 latestState = offlinePreviewState;
             }
+            worldReturnTile = null;
+            lastSavedTile = new Vector2Int(-999, -999);
+            PlayerPrefs.SetInt("tt_offline_world_x", x);
+            PlayerPrefs.SetInt("tt_offline_world_y", y);
+            PlayerPrefs.SetString("tt_offline_world_mapId", mapId);
+            PlayerPrefs.SetInt("tt_world_layout", WorldLayoutRev);
             SaveOfflineProgress();
-            ClearLocalWorldPosition();
             ShowWorld();
         }
 
@@ -548,7 +631,8 @@ namespace IOSVN.TuTien.Core
         private J FirstTownForMap(string mapId)
         {
             foreach (var town in hub["allTowns"].Items)
-                if (town["mapId"].Str() == mapId) return town;
+                if (town["mapId"].Str() == mapId && VlkOfflineProgression.CanEnter(offlineProgress.realmIndex,
+                    town["realmMin"].Int(), WorldIdForProvince(mapId) == "world_tien")) return town;
             return J.Null;
         }
 
@@ -986,7 +1070,7 @@ namespace IOSVN.TuTien.Core
             BuildWayfinders(root);
             BuildMenuColumn(root);
             var loc = Anchored("Location", root, new Vector2(0, 1), new Vector2(0, 1), new Vector2(20, -88), new Vector2(600, -18));
-            ModernSurface(loc, new Color32(12, 18, 24, 238), 14f, new Color32(232, 196, 120, 150));
+            VlkCombatHudSkin.Plate(loc, VlkCombatHudSkin.Bronze);
             hudLocation = AnchoredText(loc, "Name", "", ModernUi.SemiBold, 22, HudCream, TextAnchor.MiddleLeft,
                 new Vector2(0, 1), new Vector2(1, 1), new Vector2(16, -39), new Vector2(-14, -7));
             hudLocation.horizontalOverflow = HorizontalWrapMode.Wrap;
@@ -1074,7 +1158,7 @@ namespace IOSVN.TuTien.Core
         {
             var player = hub["player"];
             var card = Anchored("Avatar", root, new Vector2(0, 0), new Vector2(0, 0), new Vector2(18, 320), new Vector2(590, 498));
-            ModernSurface(card, new Color32(23, 34, 38, 230), 22f, new Color32(135, 165, 159, 100));
+            VlkCombatHudSkin.Plate(card, VlkCombatHudSkin.Jade);
             // portrait disc
             var disc = Anchored("Disc", card, new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(8, -58), new Vector2(124, 58));
             var discFill = disc.gameObject.AddComponent<Image>();
@@ -1179,7 +1263,7 @@ namespace IOSVN.TuTien.Core
             var frame = Anchored("MiniMap", root, new Vector2(1, 1), new Vector2(1, 1),
                 new Vector2(-side - pad * 2 - 18f, -side - titleH - footH - pad * 2 - 18f), new Vector2(-18f, -18f));
             miniMapFrame = frame;
-            ModernSurface(frame, new Color32(23, 34, 38, 230), 22f, new Color32(135, 165, 159, 100));
+            VlkCombatHudSkin.Plate(frame, VlkCombatHudSkin.Bronze);
 
             // title strip: the region the traveller stands in, with the realm map name under it
             var title = Anchored("Title", frame, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -titleH - pad + 2f), new Vector2(-pad, -pad + 2f));
@@ -1431,8 +1515,9 @@ namespace IOSVN.TuTien.Core
         private Button WuxiaHudButton(RectTransform rect, string label, string iconId, Action click, Color? bgColor = null, Color? textColor = null)
         {
             var fill = rect.gameObject.AddComponent<Image>();
-            fill.color = bgColor ?? Panel;
-            ModernSurface(rect, bgColor ?? new Color32(12, 18, 24, 238), 13f, new Color32(232, 196, 120, 135), true);
+            var lacquer = bgColor ?? new Color32(20, 36, 32, 246);
+            fill.color = lacquer;
+            ModernSurface(rect, lacquer, 12f, new Color32(151, 127, 91, 195), true);
 
             var hasIcon = !string.IsNullOrEmpty(iconId);
             if (hasIcon)
@@ -1444,12 +1529,11 @@ namespace IOSVN.TuTien.Core
                 icon.raycastTarget = false;
             }
 
-            var text = AnchoredText(rect, "Text", Clean(label), ModernUi.SemiBold, 17, textColor ?? HudCream, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(hasIcon ? 48 : 10, 0), new Vector2(-10, 0));
+            var text = AnchoredText(rect, "Text", Clean(label), ModernUi.SemiBold, 19, textColor ?? new Color32(248, 235, 205, 255), TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(hasIcon ? 48 : 10, 0), new Vector2(-10, 0));
             text.resizeTextForBestFit = true;
-            text.resizeTextMinSize = 13;
-            text.resizeTextMaxSize = 17;
+            text.resizeTextMinSize = 15;
+            text.resizeTextMaxSize = 19;
             text.raycastTarget = false;
-            PixelUiSkin.ApplyTextTreatment(text);
 
             var button = rect.gameObject.AddComponent<Button>();
             button.targetGraphic = fill;
@@ -1517,6 +1601,8 @@ namespace IOSVN.TuTien.Core
                 ("", "Phóng to", run(() => worldView?.ZoomBy(1.25f))),
                 ("", "Thu nhỏ", run(() => worldView?.ZoomBy(1f / 1.25f))),
             };
+            if (offlinePreview) items.Insert(4, ("dan_duoc", "Luyện chế", run(OpenCraftScreen)));
+            if (!offlinePreview) items.Add(("scroll", "Sổ truyện", run(OpenVanLinhStory)));
             if (offlinePreview) items.Add(("arrowLeft", "Thoát thế giới", run(() => Confirm("Rời thế giới", "Quay lại màn hình đăng nhập?", "Thoát ra", ExitOfflineWorld))));
             foreach (var item in items)
             {
@@ -1524,6 +1610,201 @@ namespace IOSVN.TuTien.Core
                 rect.SetParent(cells, false);
                 WuxiaHudButton(rect, item.label, string.IsNullOrEmpty(item.icon) ? null : "ui:" + item.icon, item.click);
             }
+        }
+
+        private void OpenVanLinhStory()
+        {
+            if (client == null) { ShowStatus("Chưa kết nối máy chủ."); return; }
+            var panel = Modal("VẠN LINH KÝ · SỔ TRUYỆN", 920f, 650f, out var close);
+            var sceneTitle = Label("Đang mở sổ truyện…", 29, Gold, TextAnchor.MiddleLeft,
+                new Vector2(.07f,.76f), new Vector2(.93f,.87f), panel);
+            var actor = Label("", 20, Gold, TextAnchor.MiddleLeft,
+                new Vector2(.07f,.69f),new Vector2(.58f,.76f),panel);
+            var titleButton = Button("Đạo hiệu", new Vector2(.61f,.69f),new Vector2(.93f,.76f),Panel,
+                () => { close(); OpenVanLinhTitles(); },panel);
+            var titleText=titleButton.GetComponentInChildren<Text>();
+            var portraitSlot = Anchored("StoryPortraitSlot", panel,
+                new Vector2(.07f,.25f),new Vector2(.29f,.67f),Vector2.zero,Vector2.zero);
+            var portraitRect = Anchored("StoryPortrait", portraitSlot,
+                Vector2.zero,Vector2.one,Vector2.zero,Vector2.zero);
+            var portrait = portraitRect.gameObject.AddComponent<RawImage>();
+            portrait.raycastTarget = false;
+            var portraitAspect = portraitRect.gameObject.AddComponent<AspectRatioFitter>();
+            portraitAspect.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+            portraitSlot.gameObject.SetActive(false);
+            var readingArea = Anchored("StoryReading", panel,
+                new Vector2(.07f,.25f),new Vector2(.93f,.67f),Vector2.zero,Vector2.zero);
+            readingArea.gameObject.AddComponent<Image>().color = Color.clear;
+            readingArea.gameObject.AddComponent<RectMask2D>();
+            var readingScroll = readingArea.gameObject.AddComponent<ScrollRect>();
+            readingScroll.horizontal = false;
+            readingScroll.movementType = ScrollRect.MovementType.Clamped;
+            readingScroll.viewport = readingArea;
+            readingScroll.scrollSensitivity = 45f;
+            var body = Label("", 24, Cream, TextAnchor.UpperLeft,
+                new Vector2(0f,1f),new Vector2(1f,1f),readingArea);
+            body.rectTransform.pivot = new Vector2(.5f,1f);
+            body.supportRichText = false;
+            body.resizeTextForBestFit = false;
+            body.verticalOverflow = VerticalWrapMode.Overflow;
+            body.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            readingScroll.content = body.rectTransform;
+            var responseText = Label("",18,Cream,TextAnchor.MiddleLeft,
+                new Vector2(.07f,.18f),new Vector2(.93f,.24f),panel);
+            var kitStrip=Anchored("StoryStarterIcons",panel,
+                new Vector2(.07f,.238f),new Vector2(.36f,.33f),Vector2.zero,Vector2.zero);
+            var kitIcons=new Image[3];
+            for(var i=0;i<kitIcons.Length;i++)
+            {
+                var artRect=Anchored("StarterIcon"+i,kitStrip,
+                    new Vector2(i/3f,0f),new Vector2((i+1f)/3f,1f),Vector2.zero,Vector2.zero);
+                var icon=artRect.gameObject.AddComponent<Image>();
+                icon.preserveAspect=true;
+                icon.raycastTarget=false;
+                kitIcons[i]=icon;
+            }
+            kitStrip.gameObject.SetActive(false);
+            var choices = new List<Button>();
+            const string route = "/v1/van-linh-ky/story";
+            void Render(J result, string error)
+            {
+                if (panel == null || !panel.gameObject.activeInHierarchy) return;
+                foreach (var b in choices) if (b != null) { b.gameObject.SetActive(false); Destroy(b.gameObject); }
+                choices.Clear();
+                if (result.IsNull)
+                {
+                    sceneTitle.text="Chưa mở được sổ truyện";
+                    body.text="";
+                    actor.text="";
+                    portraitSlot.gameObject.SetActive(false);
+                    kitStrip.gameObject.SetActive(false);
+                    responseText.text=string.IsNullOrWhiteSpace(error)?"Kiểm tra kết nối và thử lại.":error;
+                    choices.Add(Button("Thử lại",new Vector2(.07f,.06f),new Vector2(.46f,.16f),Panel,
+                        () => { close(); OpenVanLinhStory(); },panel));
+                    return;
+                }
+                sceneTitle.text=result["title"].Str("Sổ truyện");
+                actor.text=result["speaker"].Str();
+                var currentTitle=result["activeTitle"].Str();
+                if(titleText!=null)titleText.text=string.IsNullOrEmpty(currentTitle)?"Đạo hiệu":currentTitle;
+                var portraitId=result["portrait"].Str();
+                var art=(portraitId=="TanMien"||portraitId=="BaTan"||portraitId=="DuHoai")
+                    ? Resources.Load<Texture2D>("VLKStory/"+portraitId) : null;
+                portrait.texture=art;
+                portraitSlot.gameObject.SetActive(art!=null);
+                if (art!=null) portraitAspect.aspectRatio=(float)art.width/art.height;
+                var readingX=art != null ? .32f : .07f;
+                body.text=result["text"].Str();
+                var kit=result["openingKit"];
+                kitIcons[0].sprite=VlkStarterArt.Icon(kit["id"].Str());
+                kitIcons[1].sprite=VlkStarterArt.Icon(kit["skillIcons"][0].Str());
+                kitIcons[2].sprite=VlkStarterArt.Icon(kit["skillIcons"][1].Str());
+                var hasIcons=false;
+                foreach(var icon in kitIcons){icon.enabled=icon.sprite!=null;hasIcons|=icon.enabled;}
+                kitStrip.anchorMin=new Vector2(readingX,.238f);
+                kitStrip.anchorMax=new Vector2(readingX+.29f,.33f);
+                kitStrip.gameObject.SetActive(kit.IsObject&&hasIcons);
+                readingArea.anchorMin=new Vector2(readingX,kit.IsObject&&hasIcons ? .342f : .25f);
+                if (kit.IsObject)
+                {
+                    var moves = new List<string>();
+                    foreach(var move in kit["skills"].Items) moves.Add(move.Str());
+                    body.text += "\n\n" + kit["gear"].Str() + "\nChiêu mượn: " + string.Join(" · ",moves) + "\nChỉ dùng trong trận U Lang.";
+                }
+                LayoutRebuilder.ForceRebuildLayoutImmediate(body.rectTransform);
+                readingScroll.StopMovement();
+                readingScroll.verticalNormalizedPosition=1f;
+                responseText.text=error ?? (result["complete"].Bool() ? "Đã hoàn thành tuyến truyện chính." : "");
+                var revision=result["revision"].Int();
+                var options = new List<J>();
+                foreach(var option in result["choices"].Items) options.Add(option);
+                var slotWidth = .86f / Mathf.Max(1,options.Count);
+                for (var col=0; col<options.Count; col++)
+                {
+                    var option=options[col];
+                    var choice=option["id"].Str();
+                    var x=.07f + col*slotWidth;
+                    choices.Add(Button(option["label"].Str(),new Vector2(x,.06f),new Vector2(x+slotWidth-.015f,.16f),Gold,
+                    () => {
+                        foreach(var b in choices) if(b!=null)b.interactable=false;
+                        responseText.text="Đang lưu lựa chọn…";
+                        client.Post(route,new Dictionary<string,object>{{"choice",choice},{"revision",revision}},
+                            (next,problem)=>{
+                                if(panel==null||!panel.gameObject.activeInHierarchy)return;
+                                if(next.IsNull)client.Get(route,(latest,readError)=>Render(latest,problem??readError));
+                                else if(next["battle"].IsObject)
+                                {
+                                    close();
+                                    OpenBattle("pve", next["battle"]);
+                                }
+                                else Render(next,problem);
+                            });
+                    },panel));
+                }
+            }
+            client.Get(route,Render);
+        }
+
+        private void OpenVanLinhTitles()
+        {
+            if (client == null) { ShowStatus("Chưa kết nối máy chủ."); return; }
+            var panel = Modal("ĐẠO HIỆU",920f,650f,out var close);
+            const string route="/v1/van-linh-ky/story/titles";
+            var note=Label("Đang tra sổ thành tựu…",21,Cream,TextAnchor.MiddleLeft,
+                new Vector2(.07f,.78f),new Vector2(.93f,.86f),panel);
+            var state=Label("",18,Cream,TextAnchor.MiddleLeft,
+                new Vector2(.07f,.13f),new Vector2(.93f,.19f),panel);
+            var controls=new List<Button>();
+            Button("Về sổ truyện",new Vector2(.07f,.04f),new Vector2(.46f,.12f),Panel,
+                () => { close(); OpenVanLinhStory(); },panel);
+            void RenderTitles(J value,string error)
+            {
+                if(panel==null||!panel.gameObject.activeInHierarchy)return;
+                foreach(var b in controls)if(b!=null){b.gameObject.SetActive(false);Destroy(b.gameObject);}
+                controls.Clear();
+                state.text=error??"";
+                if(value.IsNull)
+                {
+                    note.text="Chưa tải được đạo hiệu.";
+                    controls.Add(Button("Thử lại",new Vector2(.53f,.04f),new Vector2(.93f,.12f),Gold,
+                        () => client.Get(route,RenderTitles),panel));
+                    return;
+                }
+                var selected=value["active"]["id"].Str();
+                note.text=string.IsNullOrEmpty(selected)?"Hoàn thành thành tựu để mở đạo hiệu.":
+                    "Đang dùng: "+value["active"]["name"].Str();
+                var revision=value["revision"].Int();
+                void Select(string id)
+                {
+                    foreach(var b in controls)if(b!=null)b.interactable=false;
+                    state.text="Đang lưu…";
+                    client.Post(route,new Dictionary<string,object>{{"title",id},{"revision",revision}},
+                        (next,problem) => {
+                            if(panel==null||!panel.gameObject.activeInHierarchy)return;
+                            if(next.IsNull)client.Get(route,(latest,readError) => RenderTitles(latest,problem??readError));
+                            else RenderTitles(next,problem);
+                        });
+                }
+                var i=0;
+                foreach(var t in value["titles"].Items)
+                {
+                    var id=t["id"].Str();
+                    var canUse=t["earned"].Bool();
+                    var isActive=id==selected;
+                    var x=i % 2 == 0 ? .07f : .51f;
+                    var y=.76f-(i/2)*.142f;
+                    i++;
+                    var title=t["name"].Str()+"\n"+(isActive?"Đang dùng":canUse?"Đã mở":t["requirement"].Str());
+                    var button=Button(title,new Vector2(x,y-.125f),new Vector2(x+.42f,y),
+                        canUse?Gold:Panel, () => Select(id),panel);
+                    button.interactable=canUse&&!isActive;
+                    controls.Add(button);
+                }
+                if(!string.IsNullOrEmpty(selected))
+                    controls.Add(Button("Bỏ đạo hiệu",new Vector2(.53f,.04f),new Vector2(.93f,.12f),Panel,
+                        () => Select(null),panel));
+            }
+            client.Get(route,RenderTitles);
         }
 
         internal void WorldTick() { UpdateMiniPlayer(); TickWorld(); }

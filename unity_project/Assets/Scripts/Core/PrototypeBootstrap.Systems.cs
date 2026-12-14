@@ -50,6 +50,7 @@ namespace IOSVN.TuTien.Core
         /// </summary>
         private void OpenBagScreen()
         {
+            if (offlinePreview) { ShowOfflineInventory(); return; }
             var back = BackTarget();
             var player = hub["player"];
             var body = OpenScreen("Hành Trang", $"{player["bag"].Count}/{player["bagSize"].Int(30)} ô · Kho {player["kho"].Count}/{player["khoSize"].Int(80)}", "hanh_trang", back);
@@ -438,18 +439,41 @@ namespace IOSVN.TuTien.Core
             var dichDungBtn = Anchored("DichDungBtn", portraitArea, new Vector2(.12f, 0), new Vector2(.88f, 0), new Vector2(0, 18), new Vector2(0, 78));
             ProfileButton(dichDungBtn, "Dịch dung", "ui:ho_so", false, () => ShowCreator(true));
             var actions = Anchored("Actions", left, Vector2.zero, new Vector2(1, .22f), Vector2.zero, new Vector2(0, -14));
-            ProfileButton(Anchored("Break", actions, new Vector2(0, .5f), new Vector2(.5f, 1), new Vector2(0, 6), new Vector2(-6, 0)), "Đột phá", "ui:sense", true, () => Act("/breakthrough", Body(), _ => OpenCharacterScreen()));
+            ProfileButton(Anchored("Break", actions, new Vector2(0, .5f), new Vector2(.5f, 1), new Vector2(0, 6), new Vector2(-6, 0)), "Đột phá", "ui:sense", true, () =>
+            {
+                if (offlinePreview) { Toast("Ngoại tuyến tự lên cảnh giới khi đủ linh lực từ bãi săn."); return; }
+                Act("/breakthrough", Body(), _ => OpenCharacterScreen());
+            });
             ProfileButton(Anchored("Ascend", actions, new Vector2(.5f, .5f), new Vector2(1, 1), new Vector2(6, 6), new Vector2(0, 0)), "Phi thăng", "ui:flight", false, () =>
-                Confirm("Nghi thức Phi Thăng", "Đủ cảnh giới và Thiên Đạo Nguyên Ấn sẽ mở khóa Cổng Phi Thăng. Sau đó hãy tự đến cổng tại Man Châu để chuyển sang bản đồ Tiên Giới.", "Mở khóa cổng", () => Act("/ascend", Body(), _ => OpenCharacterScreen())));
+            {
+                if (offlinePreview)
+                {
+                    Toast(VlkOfflineProgression.IsAscended(offlineProgress.realmIndex)
+                        ? "Đã đủ cảnh giới. Đến Cổng Phi Thăng ở Man Châu để sang Tiên Giới."
+                        : "Đạt Bán Tiên rồi đến Cổng Phi Thăng ở Man Châu.");
+                    return;
+                }
+                Confirm("Nghi thức Phi Thăng", "Đủ cảnh giới và Thiên Đạo Nguyên Ấn sẽ mở khóa Cổng Phi Thăng. Sau đó hãy tự đến cổng tại Man Châu để chuyển sang bản đồ Tiên Giới.", "Mở khóa cổng", () => Act("/ascend", Body(), _ => OpenCharacterScreen()));
+            });
             ProfileButton(Anchored("Account", actions, new Vector2(0, 0), new Vector2(.5f, .5f), new Vector2(0, 0), new Vector2(-6, -6)), "Tài khoản", "ui:ho_so", false, () => { if (latestState != null) ShowAccountLinks(latestState); });
             ProfileButton(Anchored("Logout", actions, new Vector2(.5f, 0), new Vector2(1, .5f), new Vector2(6, 0), new Vector2(0, -6)), offlinePreview ? "Thoát ra" : "Đăng xuất", "arrowLeft", false, () =>
                 Confirm(offlinePreview ? "Rời thế giới" : "Đăng xuất", offlinePreview ? "Quay lại màn hình đăng nhập?" : "Thoát khỏi tài khoản trên thiết bị này?", offlinePreview ? "Thoát ra" : "Đăng xuất", () => { if (offlinePreview) ExitOfflineWorld(); else client.Logout(_ => ShowLogin()); }));
             var info = ScrollColumn(right, 12f, 24);
             var realm = hub["realm"];
             SectionLabel(info, "Cảnh giới");
-            StatLine(info, Clean(realm["name"].Str()) + " · " + Clean(realm["sub"].Str()), $"{Vn(realm["experience"])} / {Vn(realm["levelCap"])} tu vi", AuthGoldAccent);
-            var bt = hub["breakthrough"];
-            if (bt["atBottleneck"].Bool()) Paragraph(info, "Đã chạm bình cảnh — có thể đột phá.", 22, PositiveText);
+            if (offlinePreview)
+            {
+                var index = offlineProgress.realmIndex;
+                var detail = index >= VlkOfflineProgression.MaxRealm ? "Đã đạt cảnh giới tối đa"
+                    : $"{offlineProgress.experience:N0} / {VlkOfflineProgression.NextThreshold(index):N0} linh lực";
+                StatLine(info, OfflineRealmName(index), detail, AuthGoldAccent);
+            }
+            else
+            {
+                StatLine(info, Clean(realm["name"].Str()) + " · " + Clean(realm["sub"].Str()), $"{Vn(realm["experience"])} / {Vn(realm["levelCap"])} tu vi", AuthGoldAccent);
+                var bt = hub["breakthrough"];
+                if (bt["atBottleneck"].Bool()) Paragraph(info, "Đã chạm bình cảnh — có thể đột phá.", 22, PositiveText);
+            }
             SectionLabel(info, "Căn cơ");
             StatLine(info, "Môn phái", Clean(player["monName"].Str()));
             StatLine(info, "Ngũ hành", Clean(player["heName"].Str()));
@@ -485,6 +509,7 @@ namespace IOSVN.TuTien.Core
 
         private void OpenSkillsScreen()
         {
+            if (offlinePreview) { OpenOfflineSkills(); return; }
             var back = BackTarget();
             var player = hub["player"];
             var body = OpenScreen("Công Pháp", "Gắn kỹ năng vào ô để dùng trong trận", "cong_phap", back);
@@ -874,6 +899,7 @@ namespace IOSVN.TuTien.Core
 
         private void OpenCraftScreen()
         {
+            if (offlinePreview) { OpenOfflineCraft(); return; }
             var back = BackTarget();
             Fetch("/crafting", data =>
             {
@@ -1072,13 +1098,20 @@ namespace IOSVN.TuTien.Core
                 switch (socialTab)
                 {
                     case 0:
+                        var myFriendId = hub["player"]["userId"].Str();
+                        if (!string.IsNullOrEmpty(myFriendId))
+                            Row(list, UiPixelIcon("ban_be"), AuthTextTertiary, "ID của bạn", myFriendId, "Sao chép", null, false,
+                                () => GUIUtility.systemCopyBuffer = myFriendId, 80f);
+                        Row(list, UiPixelIcon("search"), AuthGoldAccent, "Kết giao bằng ID", "Nhập ID tu sĩ muốn mời", "Kết giao", null, false,
+                            () => PromptText("Kết giao", "Nhập ID tu sĩ trong game, không phải ID Telegram.", "ID tu sĩ", "", "Gửi lời mời",
+                                id => Act("/social/friend/request", Body("targetId", id.Trim()), _ => OpenSocialScreen()), 32), 90f);
                         foreach (var f in data["friends"].Items)
                         {
                             var friend = f;
                             Row(list, UiPixelIcon("ban_be"), AuthGoldAccent, Clean(friend["name"].Str()), Clean(friend["realmName"].Str()) + " · " + Clean(friend["townName"].Str()), null, null, false,
                                 () => Confirm("Đạo hữu", "Hủy kết giao với " + Clean(friend["name"].Str()) + "?", "Hủy kết giao", () => Act("/social/friend/remove", Body("targetId", friend["userId"].Str(friend["id"].Str())), _ => OpenSocialScreen()), true), 92f);
                         }
-                        if (data["friends"].Count == 0) EmptyState(list, "ban_be", "Chưa có đạo hữu. Gặp tu sĩ khác ở Lôi Đài hoặc bảng xếp hạng để kết giao.");
+                        if (data["friends"].Count == 0) EmptyState(list, "ban_be", "Chưa có đạo hữu. Hỏi ID trong game của bạn bè để gửi lời mời.");
                         break;
                     case 1:
                         foreach (var r in data["friendRequests"].Items)
@@ -1104,9 +1137,20 @@ namespace IOSVN.TuTien.Core
                                 return;
                             }
                             StatLine(list, "Mã tổ đội", Clean(p["code"].Str()), AuthGoldAccent);
+                            var viewerId = hub["player"]["userId"].Str();
+                            bool? myReady = null;
                             foreach (var m in p["members"].Items)
-                                StatLine(list, Clean(m["name"].Str()), (m["ready"].Bool() ? "Sẵn sàng" : "Chưa sẵn sàng") + " · " + Clean(m["realmName"].Str()));
-                            Row(list, UiPixelIcon("power"), PositiveText, "Sẵn sàng / Hủy", null, null, null, false, () => Act("/party/ready", Body("ready", true), __ => OpenSocialScreen()), 80f);
+                            {
+                                var memberReady = m["ready"].Bool();
+                                if (m["me"].Bool() || (!string.IsNullOrEmpty(viewerId) && m["userId"].Str() == viewerId)) myReady = memberReady;
+                                StatLine(list, Clean(m["name"].Str()), (memberReady ? "Sẵn sàng" : "Chưa sẵn sàng") + " · " + Clean(m["realmName"].Str()));
+                            }
+                            if (myReady.HasValue)
+                            {
+                                var nextReady = !myReady.Value;
+                                Row(list, UiPixelIcon("power"), PositiveText, nextReady ? "Sẵn sàng" : "Hủy sẵn sàng",
+                                    null, null, null, false, () => Act("/party/ready", Body("ready", nextReady), __ => OpenSocialScreen()), 80f);
+                            }
                             Row(list, UiPixelIcon("road"), AuthError, "Rời tổ đội", null, null, null, false, () => Act("/party/leave", Body(), __ => OpenSocialScreen()), 80f);
                         });
                         break;
