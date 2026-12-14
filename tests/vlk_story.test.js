@@ -6,7 +6,7 @@ const {tmpdir}=require('node:os');
 const {join,resolve}=require('node:path');
 const {once}=require('node:events');
 const {createIpaServer}=require('../ipa_server');
-test('Hồng Hoang branches over the authenticated Unity API and persists three preparations in Hồi II and two Hồi V entrances',async t=>{
+test('Hồng Hoang branches over the authenticated Unity API and persists three preparations in Hồi II and reaches Hồi VI with different evidence and costs',async t=>{
     const dataDir=mkdtempSync(join(tmpdir(),'vlk-story-'));
     let app;
     const start=async()=>{
@@ -225,13 +225,33 @@ test('Hồng Hoang branches over the authenticated Unity API and persists three 
     assert.equal(mold.scene,'ash-mold');
     assert.equal(mold.forgeChoice,'save-mold');
 
+    assert.equal((await choose('compare-mold',hap.revision,a)).status,409);
+    assert.equal((await choose('call-hap',mold.revision,b)).status,409);
+    assert.equal((await choose('open-ledger',hap.revision,a)).status,409);
+    const testimony=(await choose('call-hap',hap.revision,a)).json;
+    assert.match(testimony.text,/cùng một canh/);
+    const imprint=(await choose('compare-mold',mold.revision,b)).json;
+    assert.match(imprint.text,/Góc sứt ăn đúng/);
+    const erasureA=(await choose('compare-two-receipts',testimony.revision,a)).json;
+    const erasureB=(await choose('match-corner',imprint.revision,b)).json;
+    assert.equal(erasureA.scene,'ash-erasure');
+    assert.equal(erasureB.scene,erasureA.scene);
+    const publicLedger=(await choose('open-ledger',erasureA.revision,a)).json;
+    const smuggledLedger=(await choose('take-ledger',erasureB.revision,b)).json;
+    assert.equal(publicLedger.chapter,'hoi-6');
+    assert.equal(publicLedger.ledgerChoice,'public');
+    assert.equal(smuggledLedger.chapter,'hoi-6');
+    assert.equal(smuggledLedger.ledgerChoice,'smuggle');
+    assert.notEqual(publicLedger.scene,smuggledLedger.scene);
+    assert.equal((await choose('take-ledger',erasureA.revision,a)).status,409);
+
     const stopped=once(app.server,'close');
     app.close();await stopped;await start();
     const signedIn=(await call('/api/auth/account/login',{identity:'vanlan',password:pw})).json.accessToken;
     const restored=(await call(story,null,signedIn)).json;
-    assert.deepEqual(restored,hap);
+    assert.deepEqual(restored,publicLedger);
     const signedInB=(await call('/api/auth/account/login',{identity:'duhoai',password:pw})).json.accessToken;
-    assert.deepEqual((await call(story,null,signedInB)).json,mold);
+    assert.deepEqual((await call(story,null,signedInB)).json,smuggledLedger);
     assert.equal(restored.floodProof,'bank-stake');assert.equal(restored.floodCost,'courier-escaped');
     assert.equal(restored.orderChoice,'warn');
     assert.equal(restored.route,'pursuit');assert.equal(restored.evidence,'bone');
@@ -278,5 +298,31 @@ test('six Hồi I–III histories preserve earned evidence and their costs after
             assert.equal(done.floodCost,orderChoice==='warn'?'courier-escaped':'winter-rice-lost');
             assert.equal(done.chapter,'hoi-4');
         }
+    }
+});
+
+
+test('both Gò Sắt outcomes can reach both Đình Tro decisions, without inventing absent evidence',()=>{
+    const {storyRoutes}=require('../ipa_core/vlk_story');
+    const url='/api/v1/van-linh-ky/story';
+    const user={id:'fixture'};
+    for(const [forgeChoice,scene,path] of [
+        ['save-hap','ash-witness',['call-hap','compare-two-receipts']],
+        ['save-mold','ash-mold',['compare-mold','match-corner']],
+    ]) for(const [action,ledgerChoice] of [['open-ledger','public'],['take-ledger','smuggle']]){
+        let store={data:{players:{fixture:{version:2,scene,revision:1,forgeChoice}}},flush(){}};
+        let routes=storyRoutes(store,()=>true,{});
+        const read=()=>routes['GET '+url]({user});
+        const move=choice=>routes['POST '+url]({user,body:{choice,revision:read().revision}});
+        assert.deepEqual(read().choices.map(c=>c.id),[path[0]]);
+        assert.throws(()=>move(action),{status:409});
+        for(const step of path)move(step);
+        assert.match(read().text,/dòng thứ mười ba/);
+        const done=move(action);
+        assert.equal(done.ledgerChoice,ledgerChoice);
+        assert.equal(done.forgeChoice,forgeChoice);
+        store={data:structuredClone(store.data),flush(){}};
+        routes=storyRoutes(store,()=>true,{});
+        assert.deepEqual(read(),done);
     }
 });

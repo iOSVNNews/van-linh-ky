@@ -146,11 +146,37 @@ const hongHoang = {
     'ash-witness':{
         chapter:'hoi-5',speaker:'Hạp',title:'Sổ Đình Tro · Người giao chuông',
         text:'Hạp thoát ra, mặt lấm tro. Anh đọc cho Tần Miên chép tên người đã lĩnh chuông: Dư Hoài. “Tôi chép theo thẻ tre. Người đưa thẻ không nói một câu.” Vật chứng đã chảy thành đồng lẫn xỉ; lời Hạp chỉ cho bạn biết phải tra tên nào trong sổ.',
-        actions:[]
+        actions:[{id:'call-hap',label:'Đưa Hạp ra đối chất',to:'ash-testimony'}]
     },
     'ash-mold':{
         chapter:'hoi-5',speaker:'Cát',title:'Sổ Đình Tro · Khuôn chuông',
         text:'Hạp quỳ xuống ở cửa trước, hai tay chìa bản giao chuông. Cát quay mặt đi khi nghe xích đóng. Bà trao cho bạn khuôn còn nguyên dấu sứt: nó có thể đối chiếu với bản lưu ở đình, nhưng chỉ Hạp biết người nhận đã đưa thẻ gì.',
+        actions:[{id:'compare-mold',label:'Đối dấu với bản lưu ở đình',to:'ash-imprint'}]
+    },
+    'ash-testimony':{
+        chapter:'hoi-5',speaker:'Tần Miên',title:'Hai người cùng một tên',
+        text:'Quan coi sổ bảo Hạp chỉ thấy cái thẻ, rồi đẩy sổ về phía bạn. Tần Miên không hỏi ai đã cầm thẻ. Cô hỏi tại sao một người tên Dư Hoài đã lĩnh chuông ở Gò Sắt và cũng ký nhận đò ở Bãi Bồi vào cùng một canh. Quan nói người ghi sổ chép nhầm. “Cả hai tờ đều có dấu ngón cái của ông,” cô đáp.',
+        actions:[{id:'compare-two-receipts',label:'Đặt hai tờ biên nhận cạnh nhau',to:'ash-erasure'}]
+    },
+    'ash-imprint':{
+        chapter:'hoi-5',speaker:'Cát',title:'Lời khai trong một vết sứt',
+        text:'Quan coi sổ chỉ vào ngày lĩnh chuông, bảo hôm ấy lò của Cát đã nguội. Cát đặt cái khuôn lên bàn. Góc sứt ăn đúng vào dấu trên biên nhận, cả chỗ bọt kim loại để lại một chấm bằng hạt kê. “Vậy tờ này đóng ở đâu?” Bà không gọi tên Hạp. Bên ngoài, có tiếng người kéo xích đi qua sân.',
+        actions:[{id:'match-corner',label:'Giữ bản đóng dấu trước mặt cả đình',to:'ash-erasure'}]
+    },
+    'ash-erasure':{
+        chapter:'hoi-5',speaker:'Quan coi sổ',title:'Dòng thứ mười ba dưới ngọn đèn',
+        text:'Quan chụp cây đèn định đổ lên sổ. Tần Miên kéo sổ khỏi tay ông; ánh lửa rọi ngang giấy làm hiện đường dao ở dòng thứ mười ba. Dòng tên đã bị cạo, nhưng cột bên cạnh còn hai chữ “người giữ”. Quan nói: “Mười hai người bị đem thế. Người thứ mười ba là người giữ lời thề.” Cô hỏi tại sao phải cạo tên người ấy. Ông đáp: “Vì ngày đó người ấy đã xin được quên.”',
+        actions:[{id:'open-ledger',label:'Đọc sai phạm trước dân, giữ sổ ở đình',to:'oath-hearing',ledgerChoice:'public'},
+            {id:'take-ledger',label:'Đưa sổ ra cửa sau trước khi lính tới',to:'oath-run',ledgerChoice:'smuggle'}]
+    },
+    'oath-hearing':{
+        chapter:'hoi-6',speaker:'Mận',title:'Lời thề dưới lòng sông · Sân đình',
+        text:'Mận đọc lớn hai chữ còn lại. Dân giữ được cuốn sổ, nhưng quan lén dúi mảnh giấy vào tay tên lính đứng gần cửa: trạm thượng nguồn đã biết các bạn sẽ tới. Trước thềm, bà Tần hỏi Tần Miên có thể đưa bà đi gặp người thứ mười ba không.',
+        actions:[]
+    },
+    'oath-run':{
+        chapter:'hoi-6',speaker:'Tần Miên',title:'Lời thề dưới lòng sông · Cửa sau',
+        text:'Bạn ôm sổ lội qua mương khi bọn lính còn vây sân trước. Tới bờ bên kia, chuông đình đổ dồn. Quan đã báo rằng bạn đánh cắp bằng chứng rồi bỏ chạy. Không ai trong đình kịp đọc dòng bị cạo; trạm thượng nguồn chưa biết bạn đi đâu.',
         actions:[]
     }
 };
@@ -225,6 +251,7 @@ function storyRoutes(store,requirePlayer,encounter) {
             ...(state.sluiceChoice?{sluiceChoice:state.sluiceChoice}:{}),
             ...(state.forgePrep?{forgePreparation:state.forgePrep}:{}),
             ...(state.forgeChoice?{forgeChoice:state.forgeChoice}:{}),
+            ...(state.ledgerChoice?{ledgerChoice:state.ledgerChoice}:{}),
             text:state.clue?s.text+'\n\nDưới lớp men rạn có nét khắc: “Dư Hoài, người khách bên kia bàn.”':state.scene==='ferry'&&state.wolfWon?s.text+(state.version===2?' U Lang đã buông mảnh xương.':' U Lang lùi vào rừng, để lộ chiếc thẻ.'):s.text+proofText,
             choices:available(state).map(({id,label})=>({id,label}))};
     }
@@ -249,7 +276,8 @@ function storyRoutes(store,requirePlayer,encounter) {
                 ...(action.floodProof?{floodProof:action.floodProof,floodCost:action.floodCost}:{}),
                 ...(action.sluiceChoice?{sluiceChoice:action.sluiceChoice}:{}),
                 ...(action.forgePrep?{forgePrep:action.forgePrep}:{}),
-                ...(action.forgeChoice?{forgeChoice:action.forgeChoice}:{})};
+                ...(action.forgeChoice?{forgeChoice:action.forgeChoice}:{}),
+                ...(action.ledgerChoice?{ledgerChoice:action.ledgerChoice}:{})};
             save(user.id,next);
             return view(next);
         },
