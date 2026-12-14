@@ -1,4 +1,4 @@
-name: Tu Tiên Giới iOS build
+name: Vạn Linh Ký iOS build
 
 on:
   push:
@@ -65,10 +65,10 @@ on:
         type: boolean
         default: false
       publish_release:
-        description: 'Attach the unsigned IPA to a GitHub Release'
+        description: 'Attach the unsigned IPA to a new GitHub Release (only after approval)'
         required: false
         type: boolean
-        default: true
+        default: false
       publish_signed_release:
         description: 'Attach the signed IPA to a GitHub Release'
         required: false
@@ -198,7 +198,7 @@ jobs:
           set -euo pipefail
           python3 .github/scripts/normalize_unity_ios_framework_imports.py "$IOS_PROJECT_PATH"
 
-      - name: Set Tu Tiên Giới app target identity
+      - name: Set Vạn Linh Ký app target identity
         shell: bash
         env:
           IOS_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'com.iosvn.tutiengioi' }}
@@ -206,7 +206,7 @@ jobs:
           set -euo pipefail
           python3 .github/scripts/configure_ios_app_target.py "$IOS_PROJECT_PATH" "$IOS_BUNDLE_ID"
 
-      - name: Apply Tu Tiên Giới app icon to Xcode project
+      - name: Apply Vạn Linh Ký app icon to Xcode project
         shell: bash
         env:
           APP_ICON_SOURCE: ${{ github.workspace }}/unity_project/Assets/Resources/Brand/TuTienGioi_AppIcon.png
@@ -223,7 +223,7 @@ jobs:
           root = Path(os.environ["GITHUB_WORKSPACE"]) / "build" / "iOS"
           iconsets = list(root.rglob("AppIcon.appiconset"))
           if not source.is_file() or not iconsets:
-              sys.exit("Tu Tiên Giới app icon or Xcode AppIcon.appiconset is missing.")
+              sys.exit("Vạn Linh Ký app icon or Xcode AppIcon.appiconset is missing.")
 
           generated = 0
           for iconset in iconsets:
@@ -245,7 +245,7 @@ jobs:
                   generated += 1
           if generated == 0:
               sys.exit("The Xcode AppIcon.appiconset has no generated icon slots.")
-          print(f"Generated {generated} Tu Tiên Giới iOS app icon sizes.")
+          print(f"Generated {generated} Vạn Linh Ký iOS app icon sizes.")
           PY
 
       - name: Compile for iOS device without signing
@@ -355,10 +355,10 @@ jobs:
             echo "Xcode did not export an IPA under: $EXPORT_PATH" >&2
             exit 1
           fi
-          cp "$IPA_PATH" "$RUNNER_TEMP/TuTienGioi-signed.ipa"
-          /usr/bin/unzip -tq "$RUNNER_TEMP/TuTienGioi-signed.ipa"
+          cp "$IPA_PATH" "$RUNNER_TEMP/VanLinhKy-signed.ipa"
+          /usr/bin/unzip -tq "$RUNNER_TEMP/VanLinhKy-signed.ipa"
           mkdir -p "$SIGNING_DIR/verify"
-          /usr/bin/unzip -q "$RUNNER_TEMP/TuTienGioi-signed.ipa" -d "$SIGNING_DIR/verify"
+          /usr/bin/unzip -q "$RUNNER_TEMP/VanLinhKy-signed.ipa" -d "$SIGNING_DIR/verify"
           SIGNED_APP="$(find "$SIGNING_DIR/verify/Payload" -mindepth 1 -maxdepth 1 -type d -name '*.app' -print -quit)"
           if [[ -z "$SIGNED_APP" ]]; then
             echo 'The exported IPA does not contain an app in Payload/.' >&2
@@ -366,8 +366,8 @@ jobs:
           fi
           /usr/bin/codesign --verify --deep --strict --verbose=2 "$SIGNED_APP"
           DISPLAY_NAME="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$SIGNED_APP/Info.plist")"
-          if [[ "$DISPLAY_NAME" != "Tu Tiên Giới" ]]; then
-            echo "::error::Signed app display name is '$DISPLAY_NAME', expected 'Tu Tiên Giới'."
+          if [[ "$DISPLAY_NAME" != "Vạn Linh Ký" ]]; then
+            echo "::error::Signed app display name is '$DISPLAY_NAME', expected 'Vạn Linh Ký'."
             exit 1
           fi
 
@@ -391,13 +391,13 @@ jobs:
             exit 1
           fi
           if /usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP_PATH/Info.plist" >/dev/null 2>&1; then
-            /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 'Tu Tiên Giới'" "$APP_PATH/Info.plist"
+            /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 'Vạn Linh Ký'" "$APP_PATH/Info.plist"
           else
-            /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string 'Tu Tiên Giới'" "$APP_PATH/Info.plist"
+            /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string 'Vạn Linh Ký'" "$APP_PATH/Info.plist"
           fi
           DISPLAY_NAME="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP_PATH/Info.plist")"
-          if [[ "$DISPLAY_NAME" != "Tu Tiên Giới" ]]; then
-            echo "::error::Unsigned app display name is '$DISPLAY_NAME', expected 'Tu Tiên Giới'."
+          if [[ "$DISPLAY_NAME" != "Vạn Linh Ký" ]]; then
+            echo "::error::Unsigned app display name is '$DISPLAY_NAME', expected 'Vạn Linh Ký'."
             exit 1
           fi
           mkdir -p "$RUNNER_TEMP/unsigned-ipa/Payload"
@@ -415,8 +415,8 @@ jobs:
             echo 'Unsigned IPA still contains an old code signature or provisioning profile.' >&2
             exit 1
           fi
-          (cd "$RUNNER_TEMP/unsigned-ipa" && /usr/bin/zip -qry "$RUNNER_TEMP/TuTienGioi-unsigned.ipa" Payload)
-          /usr/bin/unzip -tq "$RUNNER_TEMP/TuTienGioi-unsigned.ipa"
+          (cd "$RUNNER_TEMP/unsigned-ipa" && /usr/bin/zip -qry "$RUNNER_TEMP/VanLinhKy-unsigned.ipa" Payload)
+          /usr/bin/unzip -tq "$RUNNER_TEMP/VanLinhKy-unsigned.ipa"
 
       - uses: actions/upload-artifact@v4
         if: ${{ !inputs.use_prebuilt_xcode && github.event_name != 'push' }}
@@ -430,65 +430,55 @@ jobs:
         if: ${{ (github.event_name == 'workflow_dispatch' && inputs.export_ipa) || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
         with:
           name: TuTienGioi-unsigned-ipa
-          path: ${{ runner.temp }}/TuTienGioi-unsigned.ipa
+          path: ${{ runner.temp }}/VanLinhKy-unsigned.ipa
           if-no-files-found: error
           retention-days: 14
 
       - name: Create release and upload unsigned IPA
-        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.export_ipa && inputs.publish_release) || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+        if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.export_ipa && inputs.publish_release }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG_INPUT: ${{ inputs.release_tag }}
         run: |
           set -euo pipefail
-          TAG="$RELEASE_TAG_INPUT"
-          if [[ -z "$TAG" ]]; then TAG="tutiengioi-unsigned-${GITHUB_RUN_NUMBER}"; fi
-          RELEASE_TITLE="Tu Tiên Giới - IPA chưa ký ${GITHUB_RUN_NUMBER}"
-          IPA_PATH="${RUNNER_TEMP}/TuTienGioi-unsigned.ipa"
+          TAG="${RELEASE_TAG_INPUT:-van-linh-ky-unsigned-${GITHUB_RUN_NUMBER}}"
+          case "$TAG" in
+            van-linh-ky-*) ;;
+            *) echo 'Use a new van-linh-ky-* tag.' >&2; exit 1 ;;
+          esac
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$RELEASE_TITLE" \
-              --notes "IPA kiểm thử của Tu Tiên Giới. Cần cài qua công cụ ký như ESign; IPA chưa ký không thể cài trực tiếp."
-            gh release upload "$TAG" "$IPA_PATH" --repo "$GITHUB_REPOSITORY" --clobber
-          else
-            gh release create "$TAG" "$IPA_PATH" \
-              --repo "$GITHUB_REPOSITORY" \
-              --target "$GITHUB_SHA" \
-              --title "$RELEASE_TITLE" \
-              --notes "IPA kiểm thử của Tu Tiên Giới. Cần cài qua công cụ ký như ESign; IPA chưa ký không thể cài trực tiếp."
+            echo 'Release already exists; refusing to overwrite.' >&2
+            exit 1
           fi
+          gh release create "$TAG" "${RUNNER_TEMP}/VanLinhKy-unsigned.ipa" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Vạn Linh Ký - IPA chưa ký ${GITHUB_RUN_NUMBER}" --notes "IPA kiểm thử của Vạn Linh Ký. Dùng công cụ cài đặt phù hợp và ký bằng chứng chỉ cá nhân."
 
       - uses: actions/upload-artifact@v4
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.export_signed_ipa }}
         with:
           name: TuTienGioi-signed-ipa
-          path: ${{ runner.temp }}/TuTienGioi-signed.ipa
+          path: ${{ runner.temp }}/VanLinhKy-signed.ipa
           if-no-files-found: error
           retention-days: 14
 
       - name: Create release and upload signed IPA
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.export_signed_ipa && inputs.publish_signed_release }}
+        if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.export_signed_ipa && inputs.publish_signed_release }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG_INPUT: ${{ inputs.release_tag }}
         run: |
           set -euo pipefail
-          TAG="$RELEASE_TAG_INPUT"
-          if [[ -z "$TAG" ]]; then TAG="tutiengioi-signed-${GITHUB_RUN_NUMBER}"; fi
-          RELEASE_TITLE="Tu Tiên Giới - IPA đã ký ${GITHUB_RUN_NUMBER}"
-          IPA_PATH="${RUNNER_TEMP}/TuTienGioi-signed.ipa"
+          TAG="${RELEASE_TAG_INPUT:-van-linh-ky-signed-${GITHUB_RUN_NUMBER}}"
+          case "$TAG" in
+            van-linh-ky-*) ;;
+            *) echo 'Use a new van-linh-ky-* tag.' >&2; exit 1 ;;
+          esac
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$RELEASE_TITLE" \
-              --notes "IPA ký phát triển của Tu Tiên Giới; provisioning profile phải có thiết bị đã đăng ký."
-            gh release upload "$TAG" "$IPA_PATH" --repo "$GITHUB_REPOSITORY" --clobber
-          else
-            gh release create "$TAG" "$IPA_PATH" \
-              --repo "$GITHUB_REPOSITORY" --prerelease \
-              --target "$GITHUB_SHA" \
-              --title "$RELEASE_TITLE" \
-              --notes "IPA ký phát triển của Tu Tiên Giới; provisioning profile phải có thiết bị đã đăng ký."
+            echo 'Release already exists; refusing to overwrite.' >&2
+            exit 1
           fi
+          gh release create "$TAG" "${RUNNER_TEMP}/VanLinhKy-signed.ipa" --repo "$GITHUB_REPOSITORY" --prerelease --target "$GITHUB_SHA" --title "Vạn Linh Ký - IPA đã ký ${GITHUB_RUN_NUMBER}" --notes "IPA ký phát triển của Vạn Linh Ký; provisioning profile phải có thiết bị đã đăng ký."
 
   publish-ipa-server-package:
     name: Publish IPA server container to GitHub Packages
