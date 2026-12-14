@@ -107,7 +107,10 @@ function createRealmProgress(store) {
 
 function createIpaServer({ port = Number(process.env.IPA_PORT || 8788), host = process.env.IPA_HOST || '127.0.0.1', logger = console,
     dataDir = DATA_DIR, mailer = null, oauthEnv = process.env,
-    vlkCatalogFile = process.env.IPA_VLK_CATALOG_FILE } = {}) {
+    vlkCatalogFile = process.env.IPA_VLK_CATALOG_FILE,
+    registrationOpen = process.env.IPA_REGISTRATION_OPEN === 'true'
+        || (process.env.IPA_REGISTRATION_OPEN === undefined && process.env.NODE_ENV !== 'production'
+            && ['127.0.0.1', '::1', 'localhost'].includes(host)) } = {}) {
     const readVanLinhCatalog = openVanLinhCatalog(vlkCatalogFile);
     fs.mkdirSync(dataDir, { recursive: true });
     const store = new GameStore(path.join(dataDir, 'ipa_game_data.json'));
@@ -420,6 +423,8 @@ function createIpaServer({ port = Number(process.env.IPA_PORT || 8788), host = p
             }
             const accountRegistration = url.pathname === '/api/auth/account/register';
             if ((url.pathname === '/api/auth/email/register' || accountRegistration) && req.method === 'POST') {
+                if (registrationOpen !== true) return send(res, 403, { ok: false, code: 'registration_closed',
+                    error: 'Máy chủ đang đóng đăng ký tài khoản mới. Tài khoản đã có vẫn đăng nhập được.' });
                 if (limited(`signup:${peer}`, 10)) return send(res, 429, { error: 'Thử tạo tài khoản quá nhiều lần. Hãy chờ rồi thử lại.' });
                 const identity = accountRegistration ? String(body.identity || '').trim() : body.email;
                 if (accountRegistration && !identity.includes('@')) return send(res, 201, await auth.registerUsername(identity, body.password));

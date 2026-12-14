@@ -1098,13 +1098,20 @@ namespace IOSVN.TuTien.Core
                 switch (socialTab)
                 {
                     case 0:
+                        var myFriendId = hub["player"]["userId"].Str();
+                        if (!string.IsNullOrEmpty(myFriendId))
+                            Row(list, UiPixelIcon("ban_be"), AuthTextTertiary, "ID của bạn", myFriendId, "Sao chép", null, false,
+                                () => GUIUtility.systemCopyBuffer = myFriendId, 80f);
+                        Row(list, UiPixelIcon("search"), AuthGoldAccent, "Kết giao bằng ID", "Nhập ID tu sĩ muốn mời", "Kết giao", null, false,
+                            () => PromptText("Kết giao", "Nhập ID tu sĩ trong game, không phải ID Telegram.", "ID tu sĩ", "", "Gửi lời mời",
+                                id => Act("/social/friend/request", Body("targetId", id.Trim()), _ => OpenSocialScreen()), 32), 90f);
                         foreach (var f in data["friends"].Items)
                         {
                             var friend = f;
                             Row(list, UiPixelIcon("ban_be"), AuthGoldAccent, Clean(friend["name"].Str()), Clean(friend["realmName"].Str()) + " · " + Clean(friend["townName"].Str()), null, null, false,
                                 () => Confirm("Đạo hữu", "Hủy kết giao với " + Clean(friend["name"].Str()) + "?", "Hủy kết giao", () => Act("/social/friend/remove", Body("targetId", friend["userId"].Str(friend["id"].Str())), _ => OpenSocialScreen()), true), 92f);
                         }
-                        if (data["friends"].Count == 0) EmptyState(list, "ban_be", "Chưa có đạo hữu. Gặp tu sĩ khác ở Lôi Đài hoặc bảng xếp hạng để kết giao.");
+                        if (data["friends"].Count == 0) EmptyState(list, "ban_be", "Chưa có đạo hữu. Hỏi ID trong game của bạn bè để gửi lời mời.");
                         break;
                     case 1:
                         foreach (var r in data["friendRequests"].Items)
@@ -1130,9 +1137,20 @@ namespace IOSVN.TuTien.Core
                                 return;
                             }
                             StatLine(list, "Mã tổ đội", Clean(p["code"].Str()), AuthGoldAccent);
+                            var viewerId = hub["player"]["userId"].Str();
+                            bool? myReady = null;
                             foreach (var m in p["members"].Items)
-                                StatLine(list, Clean(m["name"].Str()), (m["ready"].Bool() ? "Sẵn sàng" : "Chưa sẵn sàng") + " · " + Clean(m["realmName"].Str()));
-                            Row(list, UiPixelIcon("power"), PositiveText, "Sẵn sàng / Hủy", null, null, null, false, () => Act("/party/ready", Body("ready", true), __ => OpenSocialScreen()), 80f);
+                            {
+                                var memberReady = m["ready"].Bool();
+                                if (m["me"].Bool() || (!string.IsNullOrEmpty(viewerId) && m["userId"].Str() == viewerId)) myReady = memberReady;
+                                StatLine(list, Clean(m["name"].Str()), (memberReady ? "Sẵn sàng" : "Chưa sẵn sàng") + " · " + Clean(m["realmName"].Str()));
+                            }
+                            if (myReady.HasValue)
+                            {
+                                var nextReady = !myReady.Value;
+                                Row(list, UiPixelIcon("power"), PositiveText, nextReady ? "Sẵn sàng" : "Hủy sẵn sàng",
+                                    null, null, null, false, () => Act("/party/ready", Body("ready", nextReady), __ => OpenSocialScreen()), 80f);
+                            }
                             Row(list, UiPixelIcon("road"), AuthError, "Rời tổ đội", null, null, null, false, () => Act("/party/leave", Body(), __ => OpenSocialScreen()), 80f);
                         });
                         break;

@@ -216,7 +216,11 @@ function createGameplayRoutes({ game, C, GameError, requireTownRealm, withBattle
         'POST /api/party/create': ({ user }) => { const pt = game.partyCreate(user.id); return done(user.id, { party: game.partyView(user.id) }, `Đã lập tổ đội, mã ${pt.code}.`); },
         'POST /api/party/join': ({ user, body }) => { game.partyJoin(user.id, text(body.code)); return done(user.id, { party: game.partyView(user.id) }, 'Đã vào tổ đội.'); },
         'POST /api/party/leave': ({ user }) => { game.partyLeave(user.id); return done(user.id, { party: null }, 'Đã rời tổ đội.'); },
-        'POST /api/party/ready': ({ user, body }) => { game.partyReady(user.id, Boolean(body.ready)); return done(user.id, { party: game.partyView(user.id) }); },
+        'POST /api/party/ready': ({ user, body }) => {
+            if (typeof body.ready !== 'boolean') throw new GameError('Trạng thái sẵn sàng không hợp lệ.');
+            game.partyReady(user.id, body.ready);
+            return done(user.id, { party: game.partyView(user.id) });
+        },
         'POST /api/party/kick': ({ user, body }) => { game.partyKick(user.id, body.userId); return done(user.id, { party: game.partyView(user.id) }, 'Đã mời thành viên rời tổ đội.'); },
         'POST /api/party/buff': ({ user, body }) => { const r = game.partyBuff(user.id, body.potionId); return done(user.id, { ...r, party: game.partyView(user.id) }, r.message); },
 

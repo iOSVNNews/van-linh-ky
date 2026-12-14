@@ -5079,7 +5079,7 @@ class Game {
                     realmIndex: r.index,
                     power: m ? this.stats(m, now).power : 0,
                     leader: party.leader === id,
-                    ready: party.leader === id || Boolean(party.ready[id]),
+                    ready: Boolean(party.ready[id]),
                     stamina: m?.stamina ?? 0,
                     injured: Boolean(m && now < (m.injuredUntil || 0)),
                     inBattle: Boolean(this.activeBattle(id)),
@@ -8414,8 +8414,9 @@ class Game {
     socialFriendRequest(userId, targetId) {
         const p = this.requirePlayer(userId);
         this.requireDiscoverablePlayer(userId);
-        const targetKey = String(targetId || '');
-        if (!/^\d{1,20}$/.test(targetKey)) fail('Hãy nhập Telegram ID hợp lệ.');
+        const targetKey = typeof targetId === 'string' || Number.isSafeInteger(targetId) ? String(targetId).trim() : '';
+        // Account-backed IPA IDs are opaque, case-sensitive base64url. Keep legacy numeric IDs.
+        if (!/^(?:ipa_[A-Za-z0-9_-]{24}|\d{1,20})$/.test(targetKey)) fail('Hãy nhập ID tu sĩ hợp lệ.');
         if (targetKey === String(userId)) fail('Không thể tự kết bạn với chính mình.');
         const target = this.requireVisiblePlayer(userId, targetKey);
         if (!target.registered) fail('Tu sĩ này chưa khai mở hồ sơ trong game.');
