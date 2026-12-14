@@ -15,8 +15,8 @@ Mỗi châu có một mã tranh bãi săn PvE riêng; một châu có nhiều b�
 | Cương Châu | Đèo đá son Xích Vân · đã có |
 | Man Châu | Bãi rừng ẩm, dương xỉ và rễ nổi hai bên · đã có |
 | Cửu Thiên Tiên Giới | Đài đá Thiên Vân trên biển mây · đã có |
-| Thiên Ngoại Tiên Vực | Đầm trời đêm phản chiếu sao |
-| Thánh Linh Đại Lục | Bờ sen cổ, bùn đất màu gốm nâu |
+| Thiên Ngoại Tiên Vực | Đầm trời đêm phản chiếu sao · đã có |
+| Thánh Linh Đại Lục | Bờ sen cổ, sân màu đất nung · đã có |
 | Đạo Nguyên Thiên | Bãi trúc thưa bên thềm đá mài |
 | Chí Tôn Thần Giới | Thềm núi xám, cột chạm rồng Việt ở rìa |
 | Hỗn Độn Cổ Giới | Lòng chảo bụi tím, đá xếp nghiêng ở xa |
@@ -30,11 +30,11 @@ Mỗi châu có một mã tranh bãi săn PvE riêng; một châu có nhiều b�
 
 U Châu dùng tranh bến lau trong trận Giao Đá. Viêm Châu dùng tranh lò Gò Sắt trong trận Hầu Than. Hai ảnh 1672 × 941 dùng đúng mã vùng PvE đã có; không đổi bản đồ hành tẩu, va chạm hay tải PvP. Chưa kiểm khi chạy Unity trên iPhone.
 
-Lôi Châu và Man Châu hoàn tất nhóm 8 châu Phàm Giới có tranh bãi săn riêng. Cộng Đài Thiên Vân ở Tiên Giới là 9/19 châu. Mười châu còn lại vẫn dùng nền theo nhóm.
+Lôi Châu và Man Châu hoàn tất nhóm 8 châu Phàm Giới có tranh bãi săn riêng. Cộng Đài Thiên Vân, Thiên Ngoại Tiên Vực và Thánh Linh Đại Lục là 11/19 châu. Tám châu còn lại vẫn dùng nền theo nhóm.
 
 ## Gói tranh tải riêng (thử trên máy phát triển)
 
-`node scripts/vlk-pve-pack.js /duong/dan/staging` tách chín tranh thành các tệp
+`node scripts/vlk-pve-pack.js /duong/dan/staging` tách mười một tranh thành các tệp
 PNG mang tên theo SHA-256, kèm `manifest.json` ánh xạ từ mã trận về đúng ảnh.
 Có thể chạy không kèm đường dẫn để chỉ xem danh mục và tổng dung lượng.
 Dùng `scripts/sign-vlk-manifest.js` để ký danh mục bằng khóa bên ngoài repo;

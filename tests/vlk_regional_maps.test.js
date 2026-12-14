@@ -58,13 +58,13 @@ test('a live synthetic PvE world fight retains its regional scene on later polls
     assert.deepEqual(second.value.battle.battleMap,first.value.battle.battleMap);
 });
 
-test('U, Lôi, Viêm and Man Châu have separate full-width art assets for their existing PvE slots',()=>{
+test('six new province paintings use separate full-width art assets for their existing PvE slots',()=>{
     const fs=require('node:fs'),path=require('node:path');
     const root=path.resolve(__dirname,'../unity_project/Assets/Resources/BattleMaps');
     const sig=Buffer.from([137,80,78,71,13,10,26,10]);
     const hashes=new Set();
     const guids=new Set();
-    const provinces = [[2,'U Châu'],[5,'Lôi Châu'],[6,'Viêm Châu'],[8,'Man Châu']];
+    const provinces = [[2,'U Châu'],[5,'Lôi Châu'],[6,'Viêm Châu'],[8,'Man Châu'],[10,'Thiên Ngoại Tiên Vực'],[11,'Thánh Linh Đại Lục']];
     for(const [province,name] of provinces){
         const slot=regionalBattleMap('map_'+province,'pve_small_monster');
         const asset=path.join(root,'VLK-PvE-map-'+String(province).padStart(2,'0')+'.png');

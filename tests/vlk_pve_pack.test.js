@@ -12,16 +12,16 @@ const {preparePvePack} = require('../scripts/vlk-pve-pack');
 const {regionalBattleMap} = require('../ipa_core/vlk_regional_maps');
 const {signManifest, readSignedManifest} = require('../ipa_core/vlk_manifest_signature');
 
-test('all nine real art files can be packaged, signed, and downloaded from a staged catalogue', async t => {
+test('all eleven real art files can be packaged, signed, and downloaded from a staged catalogue', async t => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(),'vlk-pve-pack-'));
     t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
     const stage = path.join(root,'assets');
     const manifest = preparePvePack(stage);
     assert.deepEqual(preparePvePack(stage),manifest);
     assert.equal(manifest.kind,'pve-battle-painting');
-    assert.deepEqual(manifest.assets.map(a=>a.id),Array.from({length:9},(_,i)=>
+    assert.deepEqual(manifest.assets.map(a=>a.id),Array.from({length:11},(_,i)=>
         regionalBattleMap('map_'+(i+1),'pve_small_monster').id));
-    assert.equal(new Set(manifest.assets.map(a=>a.sha256)).size,9);
+    assert.equal(new Set(manifest.assets.map(a=>a.sha256)).size,11);
 
     const {privateKey,publicKey} = generateKeyPairSync('ed25519');
     const priv = privateKey.export({type:'pkcs8',format:'pem'});
