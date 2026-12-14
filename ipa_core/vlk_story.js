@@ -89,7 +89,13 @@ const hongHoang = {
         chapter:'hoi-2',speaker:'Kỷ Xích',title:'Con dấu dưới lớp sáp',
         text:'Nguyệt hơ tấm lệnh trên ngọn đèn. Lớp sáp chảy để lộ dấu khác bên dưới: dấu của người giữ cống Bãi Bồi. Kỷ Xích nói ông dùng nó để mở một lối thoát cho dân. Nhưng giờ ghi trên tấm lệnh lại sớm hơn con nước. Nếu đem bản sao xuống làng, họ có thể rời đi trước khi cống mở. Nếu giữ nguyên niêm rồi lần theo người giao lệnh, bạn có cơ hội gặp kẻ đã đặt giờ.',
         actions:[{id:'warn-village',label:'Gửi bản sao xuống Bãi Bồi',to:'flood-bank',orderChoice:'warn'},
-            {id:'tail-courier',label:'Giữ niêm, theo người giao lệnh',to:'flood-gate',orderChoice:'trace'}]
+            {id:'tail-courier',label:'Giữ niêm, theo người giao lệnh',to:'flood-gate',orderChoice:'trace'},
+            {id:'see-lamps',label:'Hỏi Nguyệt về đèn thứ ba',to:'side-lamps',side:'lamps'}]
+    },
+    'side-lamps':{
+        chapter:'hoi-2',speaker:'Nguyệt',title:'Chuyện bên đường · Ngọn đèn thứ ba',
+        text:'Trạm chỉ cấp hai ngọn đèn. Nguyệt đặt thêm chiếc thứ ba dưới sàn cho những người không có tên trong sổ qua đèo. Có lần chị đếm đủ số trên giấy rồi đóng cửa, để một đứa trẻ ngủ ngoài mưa. Chị vẫn nhớ đôi guốc nhỏ ở cửa, chứ không bao giờ biết tên đứa trẻ đó. Dưới đáy đèn có khắc một nét ngắn: “Đợi”.',
+        actions:[{id:'leave-lamp-lit',label:'Để đèn sáng cho người tới sau',to:'order',sideDone:'lamps'}]
     },
     'flood-bank':{
         chapter:'hoi-3',speaker:'Mận',title:'Sông dâng ngang cửa · Bến làng',
@@ -120,7 +126,13 @@ const hongHoang = {
         chapter:'hoi-3',speaker:'Lẫm',title:'Cọc thứ mười ba',
         text:'Cọc có mười ba vết. Tờ lệnh và lời Dư Hoài chỉ nói mười hai. Lẫm bảo vết cuối là vết người thợ trượt tay. Nhưng nó sâu hơn cả mười hai vết kia, và có lớp nhựa son khô ở đáy. Cọc chứng minh có điều bị giấu, chưa chứng minh ai đã sửa khế. Dưới chân, nước đã dâng ngang then cống.',
         actions:[{id:'divert-mill',label:'Mở nhánh lò để cứu nhà dân',to:'forge-homes',sluiceChoice:'save-homes'},
-            {id:'divert-homes',label:'Giữ đường lò, dồn nước qua xóm',to:'forge-road',sluiceChoice:'save-forge-road'}]
+            {id:'divert-homes',label:'Giữ đường lò, dồn nước qua xóm',to:'forge-road',sluiceChoice:'save-forge-road'},
+            {id:'listen-man',label:'Nghe Mận kể về gói trầu',to:'side-betel',side:'betel'}]
+    },
+    'side-betel':{
+        chapter:'hoi-3',speaker:'Mận',title:'Chuyện bên đường · Miếng trầu để phần',
+        text:'Mận mở gói lá trong túi, hai miếng trầu têm liền nhau. Người ở Bãi Bồi bảo hai anh em từng hóa thành cau và đá vì không chịu nói với nhau một câu cho ra lẽ. Trước đêm khế, Mận vẫn để một miếng cho người chị. Giờ cô kể mình chỉ nhớ đã hứa để phần, không nhớ từng có chị. Trầu rát đầu lưỡi. Cô bảo vị ấy đủ để biết lời hứa của mình vẫn còn, dù chưa biết phải đợi ai.',
+        actions:[{id:'tie-betel',label:'Buộc gói trầu lại để khỏi ướt',to:'flood-accuse',sideDone:'betel'}]
     },
     'forge-homes':{
         chapter:'hoi-4',speaker:'Cát',title:'Lò rèn không tắt · Cầu gãy',
@@ -141,7 +153,13 @@ const hongHoang = {
         chapter:'hoi-4',speaker:'Hạp',title:'Một người hoặc một chứng cứ',
         text:'Hạp chỉ tấm thẻ tre mang tên mình treo ở chấn song. Binh lính biết hiệu mặt và tên ghi trên thẻ, chứ chưa biết mặt anh. Cát có thể nấu chảy tang vật để đánh lạc hướng chúng đủ lâu cho Hạp ra bằng máng tro, nhưng cái dấu sứt cũng sẽ mất. Nếu mang khuôn nguyên vẹn ra cửa trước, Hạp sẽ nhận việc xuất lò để lính ngừng lục. “Bà đừng bảo họ bắt nhầm người,” anh nói. “Chữ ký trên phiếu đúng là của con.”',
         actions:[{id:'melt-mold',label:'Nấu chảy khuôn, đưa Hạp qua máng tro',to:'ash-witness',forgeChoice:'save-hap'},
-            {id:'keep-mold',label:'Giữ khuôn, để Hạp ra nhận chữ ký',to:'ash-mold',forgeChoice:'save-mold'}]
+            {id:'keep-mold',label:'Giữ khuôn, để Hạp ra nhận chữ ký',to:'ash-mold',forgeChoice:'save-mold'},
+            {id:'read-iron-mark',label:'Xem dấu riêng trên búa của Cát',to:'side-hammer',side:'hammer'}]
+    },
+    'side-hammer':{
+        chapter:'hoi-4',speaker:'Cát',title:'Chuyện bên đường · Búa khắc hai người',
+        text:'Dưới cán búa, hai dấu thợ chen chung một chỗ. Dấu lớn của Cát; dấu nhỏ bà bảo là của một người học việc mà từ lâu không ai quay lại nhận. Hạp đặt bàn tay mình bên dấu nhỏ: không vừa. “Con có thể giữ nó giúp bà,” anh nói. Cát lắc đầu: “Giữ hộ thì được. Đừng khắc tên con đè lên.” Bà dùng than chép lại cả hai dấu lên vách lò.',
+        actions:[{id:'copy-hammer',label:'Chừa một khoảng trống cạnh dấu búa',to:'forge-price',sideDone:'hammer'}]
     },
     'ash-witness':{
         chapter:'hoi-5',speaker:'Hạp',title:'Sổ Đình Tro · Người giao chuông',
@@ -228,8 +246,8 @@ const hongHoang = {
     },
     'final-pact':{
         chapter:'hoi-9',speaker:'Tần Miên',title:'Cái giá để được gọi tên',
-        text:'Dưới chân Bia có những ổ khóa nhỏ rải thành vòng, từng ổ mang vết tay khác nhau. Cát từng bảo khóa lớn của lò được đúc sau, từ nhiều khóa nhỏ nấu lại. Khế cũ bị đổi một lần thì vẫn có thể đổi lần nữa. Trên bậc đá còn ba lối. Giữ khóa thì nước nằm yên, nhưng mười hai tên vẫn bị giữ. Mở một lần cho đủ tên thì nước trở về lòng sông cũ, nhận luôn nhà dựng trên bãi. Tách khóa thành nhiều phần thì không cần người thứ mười ba nữa, nhưng mỗi mùa nước các làng phải cùng nhau giữ một đêm, bắt đầu bằng chính đêm nay. Không chữ nào trên khế nói tất cả sẽ được tha.',
-        actions:[{id:'release-names',label:'Trả lại mười hai tên, bỏ bãi cũ',to:'ending-water',ending:'release'},
+        text:'Dưới chân Bia có những ổ khóa nhỏ rải thành vòng, từng ổ mang vết tay khác nhau. Cát từng bảo khóa lớn của lò được đúc sau, từ nhiều khóa nhỏ nấu lại. Khế cũ bị đổi một lần thì vẫn có thể đổi lần nữa. Trên bậc đá còn ba lối. Giữ khóa thì nước nằm yên, nhưng những tên chưa về vẫn bị giữ. Mở một lần cho những tên còn thiếu thì nước trở về lòng sông cũ, nhận luôn nhà dựng trên bãi. Tách khóa thành nhiều phần thì không cần người thứ mười ba nữa, nhưng mỗi mùa nước các làng phải cùng nhau giữ một đêm, bắt đầu bằng chính đêm nay. Không chữ nào trên khế nói tất cả sẽ được tha.',
+        actions:[{id:'release-names',label:'Trả các tên còn lại, bỏ bãi cũ',to:'ending-water',ending:'release'},
             {id:'keep-gate',label:'Khóa cửa và cấm lập danh sách mới',to:'ending-seal',ending:'seal'},
             {id:'share-night',label:'Chia khóa cho các làng cùng giữ',to:'ending-watch',ending:'watch'}]
     },
@@ -264,6 +282,16 @@ const hongHoang = {
         actions:[]
     }
 };
+for(const key of ['water','seal','watch']){
+    const chronicle='chronicle-'+key;
+    const recess='secret-recess-'+key;
+    hongHoang[chronicle].actions.push({id:'open-hidden-page',label:'Lật trang không ghi tên',to:recess,hidden:true});
+    hongHoang[recess]={
+        chapter:'hoi-9',speaker:'Sổ truyện',title:'Trang giấu · Người đến sau',
+        text:'Ở bìa sau có ba nét nhỏ, đặt cạnh một dấu tay chàm: đèn để lại, trầu để phần, dấu búa không khắc đè. Không có lời tiên tri hay kho báu. Chỉ có một hàng chữ: “Ngày ta không biết người trước mặt là ai, xin cứ hỏi người ấy có cần vào tránh mưa không.” Dưới hàng ấy, bạn chừa trống một dòng.',
+        actions:[{id:'close-hidden-page',label:'Gấp trang lại',to:chronicle,secretDone:true}]
+    };
+}
 
 const base=()=>({version:2,scene:'inn',revision:0});
 const scenesFor=state=>state.version===2?hongHoang:legacyScenes;
@@ -308,6 +336,8 @@ function storyRoutes(store,requirePlayer,encounter) {
     function available(state){
         const battle=battles[state.scene];
         return scenesFor(state)[state.scene].actions.filter(a=>
+            !(a.side&&state.sideStories?.includes(a.side))&&
+            !(a.hidden&&(state.secretRead||state.sideStories?.length!==3))&&
             !(a.id==='inspect-bowl'&&state.clue)&&
             !(['fight-wolf','rescue-keeper'].includes(a.id)&&state.wolfWon)&&
             !(a.id==='read'&&!state.wolfWon)&&
@@ -390,7 +420,9 @@ function storyRoutes(store,requirePlayer,encounter) {
             ...(state.tidePrep?{tidePreparation:state.tidePrep}:{}),
             ...(state.duChoice?{duChoice:state.duChoice}:{}),
             ...(state.ending?{ending:state.ending}:{}),
-            ...(state.scene.startsWith('chronicle-')?{complete:true}:{}),
+            ...(state.sideStories?.length?{sideStories:[...state.sideStories]}:{}),
+            ...(state.secretRead?{secretRead:true}:{}),
+            ...(state.scene.startsWith('chronicle-')||state.scene.startsWith('secret-recess-')?{complete:true}:{}),
             text:state.clue?text+'\n\nDưới lớp men rạn có nét khắc: “Dư Hoài, người khách bên kia bàn.”':state.scene==='ferry'&&state.wolfWon?text+(state.version===2?' U Lang đã buông mảnh xương.':' U Lang lùi vào rừng, để lộ chiếc thẻ.'):text+proofText+finalDetails(state),
             choices:available(state).map(({id,label})=>({id,label}))};
     }
@@ -421,7 +453,9 @@ function storyRoutes(store,requirePlayer,encounter) {
                 ...(action.oathChoice?{oathChoice:action.oathChoice}:{}),
                 ...(action.tidePrep?{tidePrep:action.tidePrep}:{}),
                 ...(action.duChoice?{duChoice:action.duChoice}:{}),
-                ...(action.ending?{ending:action.ending}:{})};
+                ...(action.ending?{ending:action.ending}:{}),
+                ...(action.sideDone?{sideStories:[...new Set([...(now.sideStories||[]),action.sideDone])]}:{}),
+                ...(action.secretDone?{secretRead:true}:{})};
             save(user.id,next);
             return view(next);
         },

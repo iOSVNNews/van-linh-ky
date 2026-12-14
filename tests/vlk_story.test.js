@@ -151,8 +151,13 @@ test('Hồng Hoang branches over the authenticated Unity API and persists three 
     assert.equal(gameA.m.nextAttackAt-gameA.startAt,4500);
     await doWin(a,fightA);
     assert.equal((await choose('read-order',shadow,a)).status,409);
-    const reportA=(await choose('read-order',shadow+1,a)).json;
+    let reportA=(await choose('read-order',shadow+1,a)).json;
     assert.equal(reportA.scene,'order');
+    const lamps=(await choose('see-lamps',reportA.revision,a)).json;
+    assert.equal(lamps.scene,'side-lamps');
+    reportA=(await choose('leave-lamp-lit',lamps.revision,a)).json;
+    assert.deepEqual(reportA.sideStories,['lamps']);
+    assert.equal((await choose('see-lamps',reportA.revision,a)).status,409);
     const floodBank=(await choose('warn-village',reportA.revision,a)).json;
     assert.equal(floodBank.chapter,'hoi-3'); assert.equal(floodBank.orderChoice,'warn');
 
@@ -172,8 +177,12 @@ test('Hồng Hoang branches over the authenticated Unity API and persists three 
     const marked=(await choose('mark-bamboo',floodBank.revision,a)).json;
     const escorted=(await choose('hold-mooring',marked.revision,a)).json;
     assert.equal(escorted.floodCost,'courier-escaped');
-    const notchA=(await choose('count-notches',escorted.revision,a)).json;
+    let notchA=(await choose('count-notches',escorted.revision,a)).json;
     assert.match(notchA.text,/mười ba vết/);
+    const betel=(await choose('listen-man',notchA.revision,a)).json;
+    assert.equal(betel.scene,'side-betel');
+    notchA=(await choose('tie-betel',betel.revision,a)).json;
+    assert.deepEqual(notchA.sideStories,['lamps','betel']);
     const forgeA=(await choose('divert-mill',notchA.revision,a)).json;
     assert.equal(forgeA.chapter,'hoi-4');
     assert.equal(forgeA.sluiceChoice,'save-homes');
@@ -219,7 +228,11 @@ test('Hồng Hoang branches over the authenticated Unity API and persists three 
     await doWin(a,forgeRetry);
     assert.deepEqual(economy(),existing);
     assert.equal((await choose('save-mold',ashA.revision,a)).status,409);
-    const priceA=(await choose('save-mold',ashA.revision+1,a)).json;
+    let priceA=(await choose('save-mold',ashA.revision+1,a)).json;
+    const hammer=(await choose('read-iron-mark',priceA.revision,a)).json;
+    assert.equal(hammer.scene,'side-hammer');
+    priceA=(await choose('copy-hammer',hammer.revision,a)).json;
+    assert.deepEqual(priceA.sideStories,['lamps','betel','hammer']);
     const hap=(await choose('melt-mold',priceA.revision,a)).json;
     assert.equal(hap.chapter,'hoi-5');
     assert.equal(hap.scene,'ash-witness');
@@ -336,7 +349,19 @@ test('Hồng Hoang branches over the authenticated Unity API and persists three 
         assert.equal((await choose(last,pact.revision,token)).status,409);
         const chronicle=(await choose('read-epilogue',ending.revision,token)).json;
         assert.equal(chronicle.complete,true);
+        if(token===a){
+            assert.deepEqual(chronicle.choices.map(c=>c.id),['open-hidden-page']);
+            const page=(await choose('open-hidden-page',chronicle.revision,token)).json;
+            assert.equal(page.complete,true);
+            assert.equal(page.scene,'secret-recess-seal');
+            const closed=(await choose('close-hidden-page',page.revision,token)).json;
+            assert.equal(closed.secretRead,true);
+            assert.deepEqual(closed.choices,[]);
+            assert.equal((await choose('open-hidden-page',closed.revision,token)).status,409);
+            return closed;
+        }
         assert.deepEqual(chronicle.choices,[]);
+        assert.equal((await choose('open-hidden-page',chronicle.revision,token)).status,409);
         return chronicle;
     }
     const chronicleA=await playFinal(a,witnessEnding,'demand-transfer','take-testimony','keep-gate',.25,0);
