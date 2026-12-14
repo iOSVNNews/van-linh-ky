@@ -170,7 +170,7 @@ namespace IOSVN.TuTien.Core
             {
                 var t = worldReturnTile.Value;
                 var open = data.NearestOpen(new Vector2Int(Mathf.RoundToInt(t.x), Mathf.RoundToInt(t.y)), 40);
-                if (!data.IsBlocked(open.x, open.y)) return open;
+                if (offlinePreview ? CanResumeOfflineTile(data, open) : !data.IsBlocked(open.x, open.y)) return open;
             }
             if (offlinePreview && PlayerPrefs.HasKey("tt_offline_world_x"))
             {
@@ -178,18 +178,26 @@ namespace IOSVN.TuTien.Core
                 if (WorldIdForProvince(savedMap) == data.id && PlayerPrefs.GetInt("tt_world_layout", 1) == WorldLayoutRev)
                 {
                     var cell = new Vector2Int(PlayerPrefs.GetInt("tt_offline_world_x"), PlayerPrefs.GetInt("tt_offline_world_y"));
-                    if (data.InBounds(cell.x, cell.y) && !data.IsBlocked(cell.x, cell.y)) return cell;
+                    if (CanResumeOfflineTile(data, cell)) return cell;
                 }
             }
             var pos = player["worldPosition"];
             if (pos.IsObject && WorldIdForProvince(pos["mapId"].Str()) == data.id && PlayerPrefs.GetInt("tt_world_layout", 1) == WorldLayoutRev)
             {
                 var cell = new Vector2Int(pos["x"].Int(), pos["y"].Int());
-                if (data.InBounds(cell.x, cell.y) && !data.IsBlocked(cell.x, cell.y)) return cell;
+                if (offlinePreview ? CanResumeOfflineTile(data, cell) : data.InBounds(cell.x, cell.y) && !data.IsBlocked(cell.x, cell.y)) return cell;
             }
             var town = data.Town(townId);
             if (town?.spawn != null && town.spawn.Length >= 2) return data.NearestOpen(new Vector2Int(town.spawn[0], town.spawn[1]));
             return data.NearestOpen(new Vector2Int(data.w / 2, data.h / 2), 20);
+        }
+
+        private bool CanResumeOfflineTile(WorldMapData data, Vector2Int tile)
+        {
+            if (!data.InBounds(tile.x, tile.y) || data.IsBlocked(tile.x, tile.y)) return false;
+            var region = data.RegionAt(tile.x, tile.y);
+            return region != null && VlkOfflineProgression.CanEnter(offlineProgress.realmIndex,
+                RegionRealmMin(region.id), data.worldId == "world_tien");
         }
 
         private static string WorldIdForProvince(string mapId)
@@ -438,10 +446,10 @@ namespace IOSVN.TuTien.Core
 
         private void OpenAscensionGate(WorldPoi poi)
         {
-            var ascended = hub["player"]["ascended"].Bool() || (offlinePreview && offlineProgress.realmIndex >= 11);
+            var ascended = offlinePreview ? VlkOfflineProgression.IsAscended(offlineProgress.realmIndex) : hub["player"]["ascended"].Bool();
             if (!ascended)
             {
-                Toast("Hãy hoàn thành nghi thức Phi Thăng trong mục Nhân vật trước khi qua cổng.", true);
+                Toast(offlinePreview ? "Đạt Bán Tiên để mở Cổng Phi Thăng ngoại tuyến." : "Hãy hoàn thành nghi thức Phi Thăng trong mục Nhân vật trước khi qua cổng.", true);
                 return;
             }
             var enteringImmortal = worldData?.worldId == "world_pham";
@@ -453,9 +461,8 @@ namespace IOSVN.TuTien.Core
         {
             if (offlinePreview)
             {
-                var target = FirstTownForMap(poi.targetMapId);
-                if (target.IsNull) { Toast("Chưa tìm thấy thành trấn ở châu bên kia cổng.", true); return; }
-                SetOfflineWorldDestination(target, poi.targetMapId, poi.x, poi.y);
+                var destination = FindOfflineGate(poi.targetMapId, "province_gate", poi.gateId);
+                if (!CrossOfflineGate(poi.targetMapId, destination)) return;
                 Toast("Cổng dịch chuyển miễn phí đưa đạo hữu sang " + Clean(RegionById(poi.targetMapId)?.name ?? poi.label) + ".");
                 return;
             }
@@ -479,13 +486,9 @@ namespace IOSVN.TuTien.Core
         {
             if (offlinePreview)
             {
+                if (!VlkOfflineProgression.IsAscended(offlineProgress.realmIndex)) return;
                 var targetMapId = worldData?.worldId == "world_pham" ? "map_9" : "map_8";
-                var targetTown = FirstTownForMap(targetMapId);
-                if (targetTown.IsNull) { Toast("Chưa tìm thấy đầu cổng bên kia.", true); return; }
-                var x = targetMapId == "map_9" ? 14 : 502;
-                var y = targetMapId == "map_9" ? 80 : 400;
-                hub["player"].Set("ascended", true);
-                SetOfflineWorldDestination(targetTown, targetMapId, x, y);
+                if (!CrossOfflineGate(targetMapId, FindOfflineGate(targetMapId, "ascension_gate"))) return;
                 Toast("Cổng Phi Thăng đưa đạo hữu sang " + (targetMapId == "map_9" ? "Tiên Giới" : "Phàm Giới") + ".");
                 return;
             }
@@ -505,6 +508,28 @@ namespace IOSVN.TuTien.Core
             });
         }
 
+        private static WorldPoi FindOfflineGate(string mapId, string kind, string gateId = null)
+        {
+            var data = WorldMapData.LoadWorldForProvince(mapId);
+            foreach (var gate in data?.pois ?? Array.Empty<WorldPoi>())
+                if (gate != null && gate.kind == kind && gate.regionId == mapId && gate.gateId == gateId) return gate;
+            return null;
+        }
+
+        private bool CrossOfflineGate(string mapId, WorldPoi destination)
+        {
+            var data = WorldMapData.LoadWorldForProvince(mapId);
+            if (destination == null || data == null) { Toast("Chưa tìm thấy đầu cổng bên kia.", true); return false; }
+            if (!VlkOfflineProgression.CanEnter(offlineProgress.realmIndex, RegionRealmMin(mapId), data.worldId == "world_tien"))
+            { Toast("Chưa đủ cảnh giới để qua cổng.", true); return false; }
+            var targetTown = FirstTownForMap(mapId);
+            var tile = new Vector2Int(destination.x, destination.y);
+            if (targetTown.IsNull || !CanResumeOfflineTile(data, tile))
+            { Toast("Đầu cổng bên kia chưa có điểm đến hợp lệ.", true); return false; }
+            SetOfflineWorldDestination(targetTown, mapId, tile.x, tile.y);
+            return true;
+        }
+
         private void SetOfflineWorldDestination(J targetTown, string mapId, int x, int y)
         {
             offlineProgress.currentTownId = targetTown["id"].Str();
@@ -522,7 +547,7 @@ namespace IOSVN.TuTien.Core
                     if (town != null && town.id == targetTown["id"].Str()) { town.mapId = mapId; offlinePreviewState.town = town; break; }
                 if (offlinePreviewState.player != null)
                 {
-                    offlinePreviewState.player.ascended = true;
+                    offlinePreviewState.player.ascended = VlkOfflineProgression.IsAscended(offlineProgress.realmIndex);
                     if (offlinePreviewState.player.worldPosition == null) offlinePreviewState.player.worldPosition = new WorldMapPosition();
                     offlinePreviewState.player.worldPosition.mapId = mapId;
                     offlinePreviewState.player.worldPosition.x = x;
@@ -530,8 +555,13 @@ namespace IOSVN.TuTien.Core
                 }
                 latestState = offlinePreviewState;
             }
+            worldReturnTile = null;
+            lastSavedTile = new Vector2Int(-999, -999);
+            PlayerPrefs.SetInt("tt_offline_world_x", x);
+            PlayerPrefs.SetInt("tt_offline_world_y", y);
+            PlayerPrefs.SetString("tt_offline_world_mapId", mapId);
+            PlayerPrefs.SetInt("tt_world_layout", WorldLayoutRev);
             SaveOfflineProgress();
-            ClearLocalWorldPosition();
             ShowWorld();
         }
 
@@ -548,7 +578,8 @@ namespace IOSVN.TuTien.Core
         private J FirstTownForMap(string mapId)
         {
             foreach (var town in hub["allTowns"].Items)
-                if (town["mapId"].Str() == mapId) return town;
+                if (town["mapId"].Str() == mapId && VlkOfflineProgression.CanEnter(offlineProgress.realmIndex,
+                    town["realmMin"].Int(), WorldIdForProvince(mapId) == "world_tien")) return town;
             return J.Null;
         }
 

@@ -666,7 +666,11 @@ namespace IOSVN.TuTien.Core
             foreach (var town in hub["allTowns"].Items)
                 if (town["id"].Str() == offlineProgress.currentTownId)
                 {
-                    hub.Set("town", town.Raw);
+                    var savedMap = town["mapId"].Str();
+                    var savedWorld = WorldIdForProvince(savedMap);
+                    if (savedWorld != null && VlkOfflineProgression.CanEnter(offlineProgress.realmIndex,
+                        town["realmMin"].Int(), savedWorld == "world_tien"))
+                        hub.Set("town", town.Raw);
                     break;
                 }
             hub["player"].Set("stones", offlineProgress.stones);
@@ -674,7 +678,7 @@ namespace IOSVN.TuTien.Core
             hub["player"].Set("maxHp", OfflinePlayerMaxHp());
             hub["realm"].Set("index", offlineProgress.realmIndex);
             hub["realm"].Set("name", OfflineRealmName(offlineProgress.realmIndex));
-            hub["player"].Set("ascended", offlineProgress.realmIndex >= 11);
+            hub["player"].Set("ascended", VlkOfflineProgression.IsAscended(offlineProgress.realmIndex));
 
             latestState = NetworkGameClient.ToGameState(hub);
             if (latestState == null)
@@ -2024,12 +2028,12 @@ namespace IOSVN.TuTien.Core
                 ShowStatus("Chỉ có thể đổi giữa Phàm Giới và Tiên Giới tại Cổng Phi Thăng riêng.");
                 return;
             }
-            if (targetMap.ascensionRequired && offlineProgress.realmIndex < 11)
+            if (targetMap.ascensionRequired && !VlkOfflineProgression.IsAscended(offlineProgress.realmIndex))
             {
                 ShowStatus("Cần hoàn thành Phi Thăng ở cảnh giới 11 trước khi vào Tiên Giới.");
                 return;
             }
-            offlinePreviewState.player.ascended = offlineProgress.realmIndex >= 11;
+            offlinePreviewState.player.ascended = VlkOfflineProgression.IsAscended(offlineProgress.realmIndex);
             offlinePreviewState.realm.index = offlineProgress.realmIndex;
             offlinePreviewState.realm.name = OfflineRealmName(offlineProgress.realmIndex);
             offlinePreviewState.town = town;
@@ -2091,7 +2095,12 @@ namespace IOSVN.TuTien.Core
             if (!string.IsNullOrEmpty(saved))
             {
                 try { offlineProgress = JsonUtility.FromJson<OfflineProgressSave>(saved); }
-                catch { offlineProgress = new OfflineProgressSave(); }
+                catch { offlineProgress = null; }
+                if (offlineProgress == null)
+                {
+                    var backupKey = OfflineProgressKey + ".unreadable";
+                    if (!PlayerPrefs.HasKey(backupKey)) PlayerPrefs.SetString(backupKey, saved);
+                }
             }
             if (offlineProgress == null) offlineProgress = new OfflineProgressSave();
             if (offlineProgress.items == null) offlineProgress.items = new List<OfflineInventoryStack>();
@@ -2101,7 +2110,7 @@ namespace IOSVN.TuTien.Core
                 AddOfflineInventory("bo_y", 1);
                 AddOfflineInventory("hoi_xuan_dan", 3);
             }
-            offlineProgress.realmIndex = Mathf.Clamp(offlineProgress.realmIndex, 0, 65);
+            offlineProgress.realmIndex = VlkOfflineProgression.ClampRealm(offlineProgress.realmIndex);
             offlineProgress.experience = Mathf.Max(0, offlineProgress.experience);
             offlineProgress.hp = Mathf.Clamp(offlineProgress.hp, 1, OfflinePlayerMaxHp());
             offlineProgressLoaded = true;
@@ -2112,10 +2121,10 @@ namespace IOSVN.TuTien.Core
 
         private int OfflinePlayerMaxHp() => OfflineMaxHp + Mathf.Max(0, offlineProgress.realmIndex) * 65;
 
-        private int OfflineExperienceToNextRealm() => 300 + Mathf.Max(0, offlineProgress.realmIndex) * 55;
-
         private string OfflineRealmName(int index)
         {
+            var names = offlineHuntCatalog?.realmNames;
+            if (names != null && index >= 0 && index < names.Length && !string.IsNullOrEmpty(names[index])) return names[index];
             var best = "Cảnh giới " + index;
             foreach (var map in mapCatalog?.maps ?? Array.Empty<MapInfo>())
             {
@@ -2130,23 +2139,19 @@ namespace IOSVN.TuTien.Core
         private void GrantOfflineExperience(OfflineMonsterData monster)
         {
             var oldRealm = offlineProgress.realmIndex;
-            var gained = 120 + Mathf.Max(0, monster.realm) * 45;
-            offlineProgress.experience += gained;
-            while (offlineProgress.realmIndex < 65 && offlineProgress.experience >= OfflineExperienceToNextRealm())
-            {
-                offlineProgress.experience -= OfflineExperienceToNextRealm();
-                offlineProgress.realmIndex++;
-            }
+            var gained = VlkOfflineProgression.Gain(ref offlineProgress.realmIndex, ref offlineProgress.experience, monster.realm);
             var realmUps = offlineProgress.realmIndex - oldRealm;
             if (realmUps > 0)
             {
                 offlineProgress.hp = Mathf.Min(OfflinePlayerMaxHp(), offlineProgress.hp + realmUps * 65);
                 offlinePreviewState.realm.index = offlineProgress.realmIndex;
                 offlinePreviewState.realm.name = OfflineRealmName(offlineProgress.realmIndex);
-                offlinePreviewState.player.ascended = offlineProgress.realmIndex >= 11;
+                offlinePreviewState.player.ascended = VlkOfflineProgression.IsAscended(offlineProgress.realmIndex);
                 offlineBattleMessage.text = $"Đột phá {realmUps} cảnh giới · {offlinePreviewState.realm.name}! +{gained:N0} linh lực.";
             }
-            else offlineBattleMessage.text = $"Đánh bại {monster.name} · +{gained:N0} linh lực.";
+            else offlineBattleMessage.text = gained > 0
+                ? $"Đánh bại {monster.name} · +{gained:N0} linh lực."
+                : $"Đánh bại {monster.name} · đã đạt cảnh giới tối đa.";
         }
 
         private void SaveOfflineProgress()
@@ -2745,7 +2750,7 @@ namespace IOSVN.TuTien.Core
                 hub["player"].Set("hp", offlineProgress.hp);
                 hub["player"].Set("maxHp", OfflinePlayerMaxHp());
                 hub["player"].Set("stones", offlineProgress.stones);
-                hub["player"].Set("ascended", offlineProgress.realmIndex >= 11);
+                hub["player"].Set("ascended", VlkOfflineProgression.IsAscended(offlineProgress.realmIndex));
                 hub["realm"].Set("index", offlineProgress.realmIndex);
                 hub["realm"].Set("name", OfflineRealmName(offlineProgress.realmIndex));
             }

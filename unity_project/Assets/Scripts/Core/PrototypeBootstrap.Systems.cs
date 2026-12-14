@@ -438,18 +438,41 @@ namespace IOSVN.TuTien.Core
             var dichDungBtn = Anchored("DichDungBtn", portraitArea, new Vector2(.12f, 0), new Vector2(.88f, 0), new Vector2(0, 18), new Vector2(0, 78));
             ProfileButton(dichDungBtn, "Dịch dung", "ui:ho_so", false, () => ShowCreator(true));
             var actions = Anchored("Actions", left, Vector2.zero, new Vector2(1, .22f), Vector2.zero, new Vector2(0, -14));
-            ProfileButton(Anchored("Break", actions, new Vector2(0, .5f), new Vector2(.5f, 1), new Vector2(0, 6), new Vector2(-6, 0)), "Đột phá", "ui:sense", true, () => Act("/breakthrough", Body(), _ => OpenCharacterScreen()));
+            ProfileButton(Anchored("Break", actions, new Vector2(0, .5f), new Vector2(.5f, 1), new Vector2(0, 6), new Vector2(-6, 0)), "Đột phá", "ui:sense", true, () =>
+            {
+                if (offlinePreview) { Toast("Ngoại tuyến tự lên cảnh giới khi đủ linh lực từ bãi săn."); return; }
+                Act("/breakthrough", Body(), _ => OpenCharacterScreen());
+            });
             ProfileButton(Anchored("Ascend", actions, new Vector2(.5f, .5f), new Vector2(1, 1), new Vector2(6, 6), new Vector2(0, 0)), "Phi thăng", "ui:flight", false, () =>
-                Confirm("Nghi thức Phi Thăng", "Đủ cảnh giới và Thiên Đạo Nguyên Ấn sẽ mở khóa Cổng Phi Thăng. Sau đó hãy tự đến cổng tại Man Châu để chuyển sang bản đồ Tiên Giới.", "Mở khóa cổng", () => Act("/ascend", Body(), _ => OpenCharacterScreen())));
+            {
+                if (offlinePreview)
+                {
+                    Toast(VlkOfflineProgression.IsAscended(offlineProgress.realmIndex)
+                        ? "Đã đủ cảnh giới. Đến Cổng Phi Thăng ở Man Châu để sang Tiên Giới."
+                        : "Đạt Bán Tiên rồi đến Cổng Phi Thăng ở Man Châu.");
+                    return;
+                }
+                Confirm("Nghi thức Phi Thăng", "Đủ cảnh giới và Thiên Đạo Nguyên Ấn sẽ mở khóa Cổng Phi Thăng. Sau đó hãy tự đến cổng tại Man Châu để chuyển sang bản đồ Tiên Giới.", "Mở khóa cổng", () => Act("/ascend", Body(), _ => OpenCharacterScreen()));
+            });
             ProfileButton(Anchored("Account", actions, new Vector2(0, 0), new Vector2(.5f, .5f), new Vector2(0, 0), new Vector2(-6, -6)), "Tài khoản", "ui:ho_so", false, () => { if (latestState != null) ShowAccountLinks(latestState); });
             ProfileButton(Anchored("Logout", actions, new Vector2(.5f, 0), new Vector2(1, .5f), new Vector2(6, 0), new Vector2(0, -6)), offlinePreview ? "Thoát ra" : "Đăng xuất", "arrowLeft", false, () =>
                 Confirm(offlinePreview ? "Rời thế giới" : "Đăng xuất", offlinePreview ? "Quay lại màn hình đăng nhập?" : "Thoát khỏi tài khoản trên thiết bị này?", offlinePreview ? "Thoát ra" : "Đăng xuất", () => { if (offlinePreview) ExitOfflineWorld(); else client.Logout(_ => ShowLogin()); }));
             var info = ScrollColumn(right, 12f, 24);
             var realm = hub["realm"];
             SectionLabel(info, "Cảnh giới");
-            StatLine(info, Clean(realm["name"].Str()) + " · " + Clean(realm["sub"].Str()), $"{Vn(realm["experience"])} / {Vn(realm["levelCap"])} tu vi", AuthGoldAccent);
-            var bt = hub["breakthrough"];
-            if (bt["atBottleneck"].Bool()) Paragraph(info, "Đã chạm bình cảnh — có thể đột phá.", 22, PositiveText);
+            if (offlinePreview)
+            {
+                var index = offlineProgress.realmIndex;
+                var detail = index >= VlkOfflineProgression.MaxRealm ? "Đã đạt cảnh giới tối đa"
+                    : $"{offlineProgress.experience:N0} / {VlkOfflineProgression.NextThreshold(index):N0} linh lực";
+                StatLine(info, OfflineRealmName(index), detail, AuthGoldAccent);
+            }
+            else
+            {
+                StatLine(info, Clean(realm["name"].Str()) + " · " + Clean(realm["sub"].Str()), $"{Vn(realm["experience"])} / {Vn(realm["levelCap"])} tu vi", AuthGoldAccent);
+                var bt = hub["breakthrough"];
+                if (bt["atBottleneck"].Bool()) Paragraph(info, "Đã chạm bình cảnh — có thể đột phá.", 22, PositiveText);
+            }
             SectionLabel(info, "Căn cơ");
             StatLine(info, "Môn phái", Clean(player["monName"].Str()));
             StatLine(info, "Ngũ hành", Clean(player["heName"].Str()));
