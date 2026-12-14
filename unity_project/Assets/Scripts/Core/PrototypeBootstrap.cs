@@ -118,6 +118,7 @@ namespace IOSVN.TuTien.Core
         private RectTransform offlinePlayerFighter;
         private RectTransform offlineMonsterFighter;
         private Image offlineMonsterImage;
+        private VlkOfflineBossArt offlineBossArt;
         private Image offlinePlayerHealthFill;
         private Image offlinePlayerManaFill;
         private Image offlineMonsterHealthFill;
@@ -228,7 +229,12 @@ namespace IOSVN.TuTien.Core
             var enemyPosition = offlineMonsterFighter.localPosition;
             var distance = Vector2.Distance(playerPosition, enemyPosition);
             offlinePlayerFighter.localScale = new Vector3(enemyPosition.x > playerPosition.x ? -1f : 1f, 1f, 1f);
-            offlineMonsterFighter.localScale = new Vector3(playerPosition.x < enemyPosition.x ? -1f : 1f, 1f, 1f);
+            if (offlineBossArt == null)
+                offlineMonsterFighter.localScale = new Vector3(playerPosition.x < enemyPosition.x ? -1f : 1f, 1f, 1f);
+            else
+                offlineBossArt.Show(Time.time, offlineNextEnemyAttackTime - Time.time,
+                    !offlineActionRunning && distance < 178f && Time.time >= offlineEnemyStunnedUntil,
+                    playerPosition.x < enemyPosition.x);
             if (!offlineActionRunning)
             {
                 var orbit = new Vector2(Mathf.Sin(offlineBattleMotionTime * 2.1f), Mathf.Cos(offlineBattleMotionTime * 1.7f)) * 30f;
@@ -255,6 +261,7 @@ namespace IOSVN.TuTien.Core
 
                 if (distance < 178f && Time.time >= offlineNextEnemyAttackTime && Time.time >= offlineEnemyStunnedUntil)
                 {
+                    offlineBossArt?.Release(Time.time);
                     offlineNextEnemyAttackTime = Time.time + 1.15f;
                     var damage = OfflineMonsterAttackDamage(activeOfflineMonster);
                     offlineProgress.hp = Mathf.Max(0, offlineProgress.hp - damage);
@@ -268,6 +275,7 @@ namespace IOSVN.TuTien.Core
                     {
                         offlineProgress.hp = OfflinePlayerMaxHp() / 2;
                         offlineBattleOver = true;
+                        offlineBossArt?.Clear();
                         offlineBattleTitle.text = "TRỌNG THƯƠNG  ·  ĐƯỢC CỨU VỀ THÀNH";
                         offlineBattleMessage.text = "Chưa nhận được chiến lợi phẩm. Khí huyết đã hồi một nửa.";
                         SetOfflineButtonLabel(offlineLeaveButton, "HỒI THÀNH  ·  VỀ MAP");
@@ -2380,9 +2388,13 @@ namespace IOSVN.TuTien.Core
                 weaponImage.preserveAspect = true;
                 weaponImage.raycastTarget = false;
             }
-            offlineMonsterImage = MakeBattleFighterImage("PixelMonster", LoadPixelIcon("CombatPixel/Monsters/" + activeOfflineMonster.id), new Vector2(.70f, .49f), new Vector2(190, 190), out offlineMonsterFighter);
+            var bossLook = VlkOfflineBossArt.Select(activeOfflineMonster.id, provinceId, cave);
+            var bossSprite = VlkOfflineBossArt.Load(bossLook);
+            offlineMonsterImage = MakeBattleFighterImage("PixelMonster", bossSprite ?? LoadPixelIcon("CombatPixel/Monsters/" + activeOfflineMonster.id),
+                new Vector2(.70f, .49f), bossSprite == null ? new Vector2(190, 190) : VlkOfflineBossArt.Size(bossLook), out offlineMonsterFighter);
             if (offlineMonsterImage.sprite == null) offlineMonsterImage.sprite = AtlasPixelSprite("Y");
-            offlineMonsterImage.gameObject.AddComponent<PixelCreatureAnimator>().SetMonster(activeOfflineMonster.id);
+            offlineBossArt = bossSprite == null ? null : new VlkOfflineBossArt(offlineMonsterFighter, bossLook);
+            if (offlineBossArt == null) offlineMonsterImage.gameObject.AddComponent<PixelCreatureAnimator>().SetMonster(activeOfflineMonster.id);
             offlineBattleTitle = ChildText(offlineBattleRoot.transform, "EnemyCaption", 23, Cream, TextAnchor.MiddleCenter, new Vector2(.54f, .35f), new Vector2(.86f, .42f));
             offlineBattleTitle.text = activeOfflineMonster.name;
             offlineBattleMessage = ChildText(offlineBattleRoot.transform, "CombatLog", 21, new Color32(255, 228, 169, 255), TextAnchor.MiddleCenter, new Vector2(.29f, .27f), new Vector2(.71f, .34f));
@@ -2550,6 +2562,7 @@ namespace IOSVN.TuTien.Core
             if (offlineBattleMonsterHp <= 0)
             {
                 offlineBattleOver = true;
+                offlineBossArt?.Clear();
                 offlineProgress.kills++;
                 offlineProgress.stones += 300 + activeOfflineMonster.realm * 45;
                 GrantOfflineExperience(activeOfflineMonster);
@@ -2691,6 +2704,7 @@ namespace IOSVN.TuTien.Core
             if (offlineBattleRoot != null) Destroy(offlineBattleRoot);
             if (offlineBattleTexture != null) Destroy(offlineBattleTexture);
             offlineBattleTexture = null;
+            offlineBossArt = null;
             offlineBattleRoot = null; activeOfflineMonster = null; offlineLeaveButton = null;
             activeRoamingMonster = null;
             offlineBattleOver = false; offlineActionRunning = false;
