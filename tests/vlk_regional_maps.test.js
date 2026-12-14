@@ -2,19 +2,21 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const {regionalBattleMap}=require('../ipa_core/vlk_regional_maps');
-test('all 19 provinces map to five regional variants per PvP/PvE mode',()=>{
+test('all 19 province hunts have stable art slots; duels retain five regions',()=>{
     for(const mode of ['pvp_duel','pve_small_monster']){
         const seen=new Set();
         for(let i=1;i<=19;i++){
             const map=regionalBattleMap('map_'+i,mode);
             assert.ok(map,i);
             assert.equal(map.modeId,mode);
+            if (mode === 'pve_small_monster') assert.equal(map.id, 'vlk_hunt_map_'+i);
             seen.add(map.id);
         }
-        assert.equal(seen.size,5);
+        assert.equal(seen.size,mode==='pvp_duel'?5:19);
     }
     assert.equal(regionalBattleMap('map_4','pvp_duel').visualThemeId,'vlk/pvp/coast');
     assert.equal(regionalBattleMap('map_7','pve_small_monster').visualThemeId,'vlk/pve/stone');
+    assert.equal(regionalBattleMap('map_1','pve_small_monster').name,'Bãi săn Thanh Châu');
     assert.equal(regionalBattleMap('map_12','pve_ancient_cave'),null);
     assert.equal(regionalBattleMap('map_999','pvp_duel'),null);
     const first=regionalBattleMap('map_4','pvp_duel');
@@ -50,6 +52,7 @@ test('a live synthetic PvE world fight retains its regional scene on later polls
     assert.equal(hunt.status,200,JSON.stringify(hunt.value));
     const first=await call('/api/battle/current',null,token);
     assert.equal(first.status,200);
+    assert.match(first.value.battle.battleMap.id,/^vlk_hunt_map_([1-9]|1[0-9])$/);
     assert.match(first.value.battle.battleMap.visualThemeId,/^vlk\/pve\//);
     const second=await call('/api/battle/current',null,token);
     assert.deepEqual(second.value.battle.battleMap,first.value.battle.battleMap);

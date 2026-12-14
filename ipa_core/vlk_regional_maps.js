@@ -1,5 +1,7 @@
 'use strict';
 
+const { MAP_BY_ID } = require('./catalog');
+
 // Regional scenery changes presentation only; existing battle rewards,
 // collision rules, PvP participants and cave rotations retain their semantics.
 const areas = Object.freeze({
@@ -20,8 +22,9 @@ function regionalBattleMap(provinceId,mode){
     if(!i)return null;
     const kind=zone[Number(i[1])],pvp=mode==='pvp_duel',immortal=Number(i[1])>=9;
     const [name,terrain,weather,palette]=areas[kind];
-    return { id:'vlk_'+(pvp?'duel':'hunt')+'_'+kind,
-        name:(pvp?'Lôi đài ':'Bãi săn ')+name,
+    const provinceName=MAP_BY_ID.get(provinceId)?.provinceName || name;
+    return { id:pvp?'vlk_duel_'+kind:'vlk_hunt_'+provinceId,
+        name:pvp?'Lôi đài '+name:'Bãi săn '+provinceName,
         description:pvp?'Sân đấu đối xứng, tách khỏi bản đồ hành tẩu.':'Bãi giao chiến ngoài trời, tách khỏi đường hành tẩu.',
         terrain,layout:pvp?'symmetric_duel_field':'open_hunt_field',weather,palette:[...palette],
         visualThemeId:'vlk/'+(pvp?'pvp':'pve')+'/'+kind,

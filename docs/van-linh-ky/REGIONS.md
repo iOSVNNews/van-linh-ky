@@ -1,0 +1,29 @@
+# Vùng khám phá và bãi săn Vạn Linh Ký
+
+Bản đồ hành tẩu hiện có **19 châu**: 8 Phàm Giới, 11 Tiên Giới. Dữ liệu Unity có 65 làng/thành, 65 bãi săn, 65 điểm vào cổ động, 19 cổng và 323 mốc địa hình. Đây là kiểm kê điểm trên bản đồ, không phải số bí cảnh hay boss mới đã chơi thử. Giữ nguyên tọa độ, điều kiện qua châu, dữ liệu lưu và luật đi lại.
+
+Mỗi châu có một mã tranh bãi săn PvE riêng; một châu có nhiều bãi săn có thể chia sẻ nền ở đợt đầu. Cổ động, boss và lôi đài giữ luồng chọn cảnh riêng. Tranh là lớp hình nền, không tạo hàng rào hay sửa địa hình chiến đấu. Thiếu tranh riêng thì dùng nền theo nhóm, không chặn vào trận.
+
+| Châu hiện tại | Tranh bãi săn gốc (đã có hoặc dự kiến) |
+|---|---|
+| Thanh Châu | Rừng Tịch Lâm, am gạch giữa đồi tùng · đã có |
+| U Châu | Bãi bồi mờ sương, bến đò thấp bên bờ lau |
+| Vân Châu | Ruộng bậc thang Vân Sơn lúc bình minh · đã có |
+| Hải Châu | Bến gỗ ven núi đá vôi · đã có |
+| Lôi Châu | Bãi cỏ đổ rạp sau giông, chân trời chớp xa |
+| Viêm Châu | Tro nâu bên rừng gỗ cháy và đá bazan đen |
+| Cương Châu | Đèo đá son Xích Vân · đã có |
+| Man Châu | Bãi rừng ẩm, lớp dương xỉ và rễ cây nổi ở rìa |
+| Cửu Thiên Tiên Giới | Đài đá Thiên Vân trên biển mây · đã có |
+| Thiên Ngoại Tiên Vực | Đầm trời đêm phản chiếu sao |
+| Thánh Linh Đại Lục | Bờ sen cổ, bùn đất màu gốm nâu |
+| Đạo Nguyên Thiên | Bãi trúc thưa bên thềm đá mài |
+| Chí Tôn Thần Giới | Thềm núi xám, cột chạm rồng Việt ở rìa |
+| Hỗn Độn Cổ Giới | Lòng chảo bụi tím, đá xếp nghiêng ở xa |
+| Bản Nguyên Hải | Bãi vỏ sò sáng và vệt thủy triều phía xa |
+| Vạn Đạo Thần Vực | Ngã ba đường đá, chuông gió bằng đồng |
+| Thời Không Trường Hà | Bờ sông cổ, những phiến đá vạch bóng nắng |
+| Siêu Thoát Thiên | Rặng thông trên cao, vách đá trắng lạnh |
+| Sáng Thế Thần Quốc | Bình nguyên đỏ nhạt, tường đất và mái ngói nhìn từ xa |
+
+Ưu tiên tạo độ khác nhau bằng địa hình kể chuyện, đường chân trời, vật liệu và màu, không chỉ đổi tông. Khi thêm nền Unity, đặt ảnh gốc và metadata ở `Assets/Resources/BattleMaps/VLK-PvE-map-NN.png`. Ba nền gốc đầu tiên giữ đường dẫn đã dùng trước đó. Cơ chế tải gói tranh ngoài IPA chưa triển khai; đợt đầu chỉ đưa tranh đang dùng vào nhánh làm việc.

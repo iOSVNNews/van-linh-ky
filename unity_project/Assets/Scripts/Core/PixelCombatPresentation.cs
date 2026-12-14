@@ -223,6 +223,17 @@ namespace IOSVN.TuTien.Core
             var prefix = pvp ? "vlk/pvp/" : "vlk/pve/";
             var theme = map?.visualThemeId ?? string.Empty;
             if (!theme.StartsWith(prefix, StringComparison.Ordinal)) return null;
+            // Art can ship one province at a time, with a regional fallback for older clients.
+            const string provincePrefix = "vlk_hunt_map_";
+            if (!pvp && map.id != null && map.id.StartsWith(provincePrefix, StringComparison.Ordinal) &&
+                int.TryParse(map.id.Substring(provincePrefix.Length),
+                    System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture,
+                    out var province) && province >= 1 && province <= 19)
+            {
+                var provinceGround = LoadIllustratedGround("VLK-PvE-map-" +
+                    province.ToString("D2", System.Globalization.CultureInfo.InvariantCulture));
+                if (provinceGround != null) return provinceGround;
+            }
             switch (theme.Substring(prefix.Length))
             {
                 case "coast": return LoadIllustratedGround("battle-vlk-coast") ??
@@ -230,8 +241,10 @@ namespace IOSVN.TuTien.Core
                 case "forest": return LoadIllustratedGround(pvp ? "battle-pham-duel" : "battle-pham-small-monster");
                 case "highland": return LoadIllustratedGround(pvp ? "VLK-Van-Son-PvP" : "VLK-Van-Son-PvE") ??
                     LoadIllustratedGround(pvp ? "battle-pham-duel" : "battle-pham-pve-bang-lien");
-                case "stone": return LoadIllustratedGround(pvp ? "battle-pham-sat-phat" : "battle-pham-pve-hoang-nguyen");
-                case "cloud": return LoadIllustratedGround(pvp ? "battle-pham-sect-arena" : "battle-pham-world-boss");
+                case "stone": return LoadIllustratedGround(pvp ? "battle-pham-sat-phat" : "VLK-PvE-map-07") ??
+                    LoadIllustratedGround("battle-pham-pve-hoang-nguyen");
+                case "cloud": return LoadIllustratedGround(pvp ? "battle-pham-sect-arena" : "VLK-PvE-map-09") ??
+                    LoadIllustratedGround("battle-pham-world-boss");
                 default: return null;
             }
         }

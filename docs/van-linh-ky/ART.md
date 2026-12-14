@@ -21,4 +21,7 @@ Hai sân chiến đấu thử có khung logic **1,35 lần chiều ngang và 1,1
 Bản đồ hành tẩu giữ 19 châu 256 × 160 ô/châu, không sửa dữ liệu va chạm. Bảng thực đo có thể tạo lại bằng `node scripts/vlk-map-audit.js`.
 
 ## Nền theo khu vực
-Trên máy chủ thử có bật catalog Vạn Linh Ký, 19 châu được xếp thành 5 nhóm cảnh cho bãi săn PvE và lôi đài PvP: Tịch Lâm, Hải Châu, Vân Sơn, Xích Vân và Thiên Vân. Server khóa lựa chọn cho hết trận; hai đấu thủ nhận cùng một map dù ai hỏi trạng thái trước. Boss/cổ động tiếp tục chọn theo chế độ của chúng, không bị cuốn vào chọn sân theo châu. Tranh mới riêng Hải Châu có bến gỗ ven núi đá vôi. Vân Sơn dùng hai tranh mới riêng: bãi săn bên ruộng bậc thang lúc bình minh và sân đấu lát đá chạm sen trên núi lúc chạng vạng. Xích Vân và Thiên Vân vẫn tận dụng tranh có sẵn; đây là 10 biến thể theo chế độ, không phải 10 ảnh vẽ mới hay 10 lưới va chạm khác nhau.
+PvE bãi săn tách mã theo từng châu và dùng nhóm cảnh Tịch Lâm, Hải Châu,
+Vân Sơn, Xích Vân hoặc Thiên Vân khi chưa có tranh riêng. Lôi đài PvP
+vẫn chọn theo 5 nhóm; máy chủ khóa lựa chọn cho hết trận. Boss và cổ động
+giữ cơ chế riêng. Xem [kế hoạch 19 vùng và kiểm kê điểm đến](REGIONS.md).
