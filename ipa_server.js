@@ -16,6 +16,7 @@ const { createGmailMailer } = require('./gmail_mailer');
 const { createAccountOAuth } = require('./account_oauth');
 const { createGameplayRoutes } = require('./ipa_routes');
 const { openVanLinhCatalog } = require('./ipa_core/vlk_catalog');
+const { storyRoutes } = require('./ipa_core/vlk_story');
 
 const ROOT = __dirname;
 const DATA_DIR = path.resolve(process.env.IPA_DATA_DIR || path.join(ROOT, 'server_data'));
@@ -363,6 +364,11 @@ function createIpaServer({ port = Number(process.env.IPA_PORT || 8788), host = p
 
     // Every remaining system of the shared engine (bag, crafting, market, sect, social,
     // companion, party, inbox, events, rankings...). IPA-specific routes above win.
+    // Separate preview story progress; no rewards or legacy save entries are changed.
+    if (readVanLinhCatalog) {
+        const storyStore = new GameStore(path.join(dataDir, 'vlk_story_data.json'));
+        Object.assign(routes, storyRoutes(storyStore, id => game.player(id)));
+    }
     const gameplayRoutes = createGameplayRoutes({ game, C, GameError, requireTownRealm, withBattleMap, pveModeForBattle, pvpModeForBattle });
     for (const [key, handler] of Object.entries(gameplayRoutes)) if (!routes[key]) routes[key] = handler;
 
