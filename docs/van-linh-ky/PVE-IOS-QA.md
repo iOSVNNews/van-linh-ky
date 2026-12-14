@@ -22,3 +22,20 @@
 Nếu lỗi, ghi tên châu/bãi, đường vào trận và lần vào thứ mấy. Chụp hoặc ghi màn
 hình từ trước thao tác đến khi nền hiện; ghi riêng việc chậm mở trận và chậm
 hoạt ảnh khi đang đánh. Không ghi “đã thử trên iPhone” nếu mới chạy bộ kiểm Editor.
+
+## Điều khiển tay và tự đánh
+
+Trận ngoại tuyến mở ở **Tự đánh: Tắt**: buông hướng thì nhân vật không tự
+chạy lại; nút Đánh và kỹ năng vẫn dùng tay. Khi bật tự đánh, lệnh hướng dừng
+cả hai hành vi tự động trong thời gian giữ và khoảng 0,85 giây sau khi thả.
+Đòn đã bấm vẫn hoàn thành động tác của đòn đó. Không thêm bất tử khi né và
+không đổi tầm phản kích của quái.
+
+Thử thêm: dùng hai ngón giữ hai hướng, buông một ngón xem hướng còn lại vẫn
+tác dụng; giữ một hướng rồi mở trung tâm điều khiển và quay lại, không được kẹt
+nút. Bật tự đánh, lùi khỏi quái rồi thả, đo bằng quay chậm xem nhân vật có
+chờ trước khi áp sát lại. Thử ở đầu trận mới để chắc chế độ mặc định tắt.
+
+Trong Editor: **iOSVN → QA → Check offline battle input**, hoặc batch mode
+`-executeMethod IOSVN.TuTien.Editor.VlkOfflineInputSmoke.Run`. Bộ kiểm trực tiếp
+đọc trạng thái điều khiển; tương tác màn hình cảm ứng vẫn cần thử trên máy thật.

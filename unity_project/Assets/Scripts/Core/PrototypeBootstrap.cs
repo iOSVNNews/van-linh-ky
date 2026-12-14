@@ -129,7 +129,8 @@ namespace IOSVN.TuTien.Core
         private bool offlineProgressLoaded;
         private readonly List<OfflineSkillData> offlineBattleSkills = new List<OfflineSkillData>();
         private int offlineBattleSkillIndex;
-        private Vector2 offlineBattleMoveInput;
+        private readonly VlkOfflineBattleInput offlineBattleInput = new VlkOfflineBattleInput();
+        private Button offlineAutoButton;
         private Vector2 offlinePlayerBattlePosition;
         private float offlineNextEnemyAttackTime;
         private float offlineBattleMotionTime;
@@ -210,15 +211,21 @@ namespace IOSVN.TuTien.Core
             if (offlineBattleRoot == null || offlinePlayerFighter == null || offlineMonsterFighter == null || offlineBattleOver) return;
             var bounds = offlineBattleRoot.GetComponent<RectTransform>().rect;
             var playerPosition = offlinePlayerBattlePosition;
+            var now = Time.time;
+            var canAutomate = offlineBattleInput.CanAutomate(now);
             if (!offlineActionRunning)
             {
-                var enemy = (Vector2)offlineMonsterFighter.localPosition;
-                var distanceToEnemy = Vector2.Distance(playerPosition, enemy);
-                var orbit = new Vector2(Mathf.Sin(offlineBattleMotionTime * 1.85f), Mathf.Cos(offlineBattleMotionTime * 2.2f)) * 92f;
-                var destination = distanceToEnemy > 150f ? enemy : enemy + orbit;
-                var automaticDirection = (destination - playerPosition).normalized;
-                var input = offlineBattleMoveInput.sqrMagnitude > .01f ? offlineBattleMoveInput.normalized : automaticDirection;
-                playerPosition += input * ((offlineBattleMoveInput.sqrMagnitude > .01f ? 330f : 155f) * Time.deltaTime);
+                var manual = offlineBattleInput.HasHeld;
+                var input = manual ? offlineBattleInput.Direction : Vector2.zero;
+                if (!manual && canAutomate)
+                {
+                    var enemy = (Vector2)offlineMonsterFighter.localPosition;
+                    var distanceToEnemy = Vector2.Distance(playerPosition, enemy);
+                    var orbit = new Vector2(Mathf.Sin(offlineBattleMotionTime * 1.85f), Mathf.Cos(offlineBattleMotionTime * 2.2f)) * 92f;
+                    var destination = distanceToEnemy > 150f ? enemy : enemy + orbit;
+                    input = (destination - playerPosition).normalized;
+                }
+                playerPosition += input * ((manual ? 330f : 155f) * Time.deltaTime);
                 playerPosition.x = Mathf.Clamp(playerPosition.x, -bounds.width * .45f, bounds.width * .45f);
                 playerPosition.y = Mathf.Clamp(playerPosition.y, -bounds.height * .31f, bounds.height * .32f);
                 offlinePlayerBattlePosition = playerPosition;
@@ -245,7 +252,7 @@ namespace IOSVN.TuTien.Core
                 enemyPosition.y = Mathf.Clamp(enemyPosition.y, -bounds.height * .31f, bounds.height * .32f);
                 offlineMonsterFighter.localPosition = enemyPosition;
 
-                if (distance < 250f && Time.time >= offlineNextPlayerAttackTime)
+                if (canAutomate && distance < 250f && now >= offlineNextPlayerAttackTime)
                 {
                     OfflineSkillData ready = null;
                     if (offlineBattleEnergy > 0)
@@ -295,15 +302,36 @@ namespace IOSVN.TuTien.Core
             if (offlinePlayerFighter != null) offlinePlayerFighter.GetComponent<Image>().color = Color.white;
         }
 
-        private void SetOfflineBattleMove(Vector2 direction) => offlineBattleMoveInput = direction;
+        private void ToggleOfflineBattleAuto()
+        {
+            if (offlineBattleRoot == null || offlineBattleOver) return;
+            offlineBattleInput.ToggleAuto();
+            SetOfflineButtonLabel(offlineAutoButton, offlineBattleInput.Auto ? "Tự đánh: Bật" : "Tự đánh: Tắt");
+        }
+
+        private void OnApplicationFocus(bool focused)
+        {
+            if (!focused && offlineBattleRoot != null) offlineBattleInput.ClearDirections(Time.time);
+        }
+
+        private void OnApplicationPause(bool paused)
+        {
+            if (paused && offlineBattleRoot != null) offlineBattleInput.ClearDirections(Time.time);
+        }
 
         private Button BattleMoveButton(string label, Vector2 min, Vector2 max, Vector2 direction)
         {
             var button = Button(label, min, max, new Color32(27, 35, 42, 232), () => { }, offlineBattleRoot.transform);
             var trigger = button.gameObject.AddComponent<EventTrigger>();
-            AddBattlePointerEvent(trigger, EventTriggerType.PointerDown, () => SetOfflineBattleMove(direction));
-            AddBattlePointerEvent(trigger, EventTriggerType.PointerUp, () => SetOfflineBattleMove(Vector2.zero));
-            AddBattlePointerEvent(trigger, EventTriggerType.PointerExit, () => SetOfflineBattleMove(Vector2.zero));
+            void Bind(EventTriggerType type, Action<int> dispatch)
+            {
+                var entry = new EventTrigger.Entry { eventID = type };
+                entry.callback.AddListener(data => { if (data is PointerEventData pointer) dispatch(pointer.pointerId); });
+                trigger.triggers.Add(entry);
+            }
+            Bind(EventTriggerType.PointerDown, id => offlineBattleInput.Press(id, direction, Time.time));
+            Bind(EventTriggerType.PointerUp, id => offlineBattleInput.Release(id, direction, Time.time));
+            Bind(EventTriggerType.PointerExit, id => offlineBattleInput.Release(id, direction, Time.time));
             return button;
         }
 
@@ -2405,11 +2433,12 @@ namespace IOSVN.TuTien.Core
             BattleMoveButton("↓", new Vector2(.105f, .055f), new Vector2(.175f, .125f), Vector2.down);
             BattleMoveButton("→", new Vector2(.175f, .055f), new Vector2(.245f, .125f), Vector2.right);
             BuildOfflineCombatControls();
+            offlineBattleInput.Reset();
+            offlineAutoButton = Button("Tự đánh: Tắt", new Vector2(.275f, .065f), new Vector2(.455f, .145f), Panel, ToggleOfflineBattleAuto, offlineBattleRoot.transform);
             offlineLeaveButton = Button("RÚT LUI", new Vector2(.82f, .86f), new Vector2(.975f, .955f), Panel, FinishOfflineBattle, offlineBattleRoot.transform);
             offlineNextEnemyAttackTime = Time.time + 1.1f;
             offlineNextPlayerAttackTime = Time.time + .65f;
             offlineBattleMotionTime = 0f;
-            offlineBattleMoveInput = Vector2.zero;
             offlinePlayerBattlePosition = offlinePlayerFighter.localPosition;
             ShowOfflineBattleVitals();
         }
@@ -2510,7 +2539,7 @@ namespace IOSVN.TuTien.Core
                 if (activeOfflineSkill != null && offlineSkillReadyAt.TryGetValue(activeOfflineSkill.id, out var readyAt) && Time.time < readyAt) return;
             }
             var range = Vector2.Distance(offlinePlayerFighter.localPosition, offlineMonsterFighter.localPosition);
-            if (range > 250f) { offlineBattleMessage.text = "Đang áp sát yêu thú..."; return; }
+            if (range > 250f) { offlineBattleMessage.text = "Ngoài tầm đánh. Tiến lại gần yêu thú."; return; }
             if (Time.time < offlineNextPlayerAttackTime) return;
             offlineActionRunning = true;
             offlineNextPlayerAttackTime = Time.time + (skill ? 1.25f : .90f);
@@ -2710,7 +2739,8 @@ namespace IOSVN.TuTien.Core
             offlineBattleOver = false; offlineActionRunning = false;
             offlinePlayerVitals = null; offlinePlayerManaFill = null; offlinePlayerHealthFill = null; offlineMonsterHealthFill = null;
             offlineSkillCooldownLabels.Clear(); offlineSkillCircleButtons.Clear(); offlineItemCountLabels.Clear();
-            offlineBattleMoveInput = Vector2.zero;
+            offlineAutoButton = null;
+            offlineBattleInput.Reset();
             SaveOfflineProgress();
             if (hub.IsObject && hub["player"].IsObject)
             {
