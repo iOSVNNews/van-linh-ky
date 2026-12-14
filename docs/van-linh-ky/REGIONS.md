@@ -31,3 +31,17 @@ Mỗi châu có một mã tranh bãi săn PvE riêng; một châu có nhiều b�
 U Châu dùng tranh bến lau trong trận Giao Đá. Viêm Châu dùng tranh lò Gò Sắt trong trận Hầu Than. Hai ảnh 1672 × 941 dùng đúng mã vùng PvE đã có; không đổi bản đồ hành tẩu, va chạm hay tải PvP. Chưa kiểm khi chạy Unity trên iPhone.
 
 Lôi Châu và Man Châu hoàn tất nhóm 8 châu Phàm Giới có tranh bãi săn riêng. Cộng Đài Thiên Vân ở Tiên Giới là 9/19 châu. Mười châu còn lại vẫn dùng nền theo nhóm.
+
+## Gói tranh tải riêng (thử trên máy phát triển)
+
+`node scripts/vlk-pve-pack.js /duong/dan/staging` tách chín tranh thành các tệp
+PNG mang tên theo SHA-256, kèm `manifest.json` ánh xạ từ mã trận về đúng ảnh.
+Có thể chạy không kèm đường dẫn để chỉ xem danh mục và tổng dung lượng.
+Dùng `scripts/sign-vlk-manifest.js` để ký danh mục bằng khóa bên ngoài repo;
+kiểm thử chỉ dùng khóa dùng một lần trong bộ nhớ, không cần tài khoản AWS.
+
+Đợt này chỉ chuẩn bị và thử tải qua HTTP cục bộ. Unity vẫn dùng ảnh đóng sẵn,
+nên mất mạng không làm thay đổi cách chọn nền. Chỉ bỏ ảnh khỏi bản iOS sau khi
+đã kiểm tải bằng HTTPS, xác thực chữ ký/hash, bộ nhớ đệm và nền dự phòng trên
+iPhone. Con số trong danh mục là dung lượng PNG tải xuống, không phải dung
+lượng đã giảm được của IPA.
