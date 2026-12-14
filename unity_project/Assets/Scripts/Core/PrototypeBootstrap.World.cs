@@ -1431,8 +1431,9 @@ namespace IOSVN.TuTien.Core
         private Button WuxiaHudButton(RectTransform rect, string label, string iconId, Action click, Color? bgColor = null, Color? textColor = null)
         {
             var fill = rect.gameObject.AddComponent<Image>();
-            fill.color = bgColor ?? Panel;
-            ModernSurface(rect, bgColor ?? new Color32(12, 18, 24, 238), 13f, new Color32(232, 196, 120, 135), true);
+            var lacquer = bgColor ?? new Color32(20, 36, 32, 246);
+            fill.color = lacquer;
+            ModernSurface(rect, lacquer, 12f, new Color32(151, 127, 91, 195), true);
 
             var hasIcon = !string.IsNullOrEmpty(iconId);
             if (hasIcon)
@@ -1444,12 +1445,11 @@ namespace IOSVN.TuTien.Core
                 icon.raycastTarget = false;
             }
 
-            var text = AnchoredText(rect, "Text", Clean(label), ModernUi.SemiBold, 17, textColor ?? HudCream, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(hasIcon ? 48 : 10, 0), new Vector2(-10, 0));
+            var text = AnchoredText(rect, "Text", Clean(label), ModernUi.SemiBold, 19, textColor ?? new Color32(248, 235, 205, 255), TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(hasIcon ? 48 : 10, 0), new Vector2(-10, 0));
             text.resizeTextForBestFit = true;
-            text.resizeTextMinSize = 13;
-            text.resizeTextMaxSize = 17;
+            text.resizeTextMinSize = 15;
+            text.resizeTextMaxSize = 19;
             text.raycastTarget = false;
-            PixelUiSkin.ApplyTextTreatment(text);
 
             var button = rect.gameObject.AddComponent<Button>();
             button.targetGraphic = fill;

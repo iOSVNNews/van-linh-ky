@@ -419,7 +419,7 @@ namespace IOSVN.TuTien.Core
             stick.OnMove = v => moveInput = v;
             // attack + skills (bottom right): simple circles with readable names beneath
             var attack = A("Attack", hud, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-224, 52), new Vector2(-44, 232));
-            RoundButton(attack, "swords", null, new Color32(70, 34, 30, 235), TryAttack, 18, null);
+            RoundButton(attack, "swords", null, new Color32(112, 53, 40, 250), TryAttack, 18, new Color32(234, 164, 100, 235));
             attackCooldown = Cooldown(attack);
             var hold = attack.gameObject.AddComponent<BattleHold>();
             hold.OnDown = () => { attackHeld = true; TryAttack(); };
@@ -470,7 +470,7 @@ namespace IOSVN.TuTien.Core
             // dodge sits low between the attack button and the skills
             var dpos = new Vector2(-132f, 625f);
             var dodge = A("Dodge", hud, new Vector2(1, 0), new Vector2(1, 0), dpos - new Vector2(50, 50), dpos + new Vector2(50, 50));
-            RoundButton(dodge, "spd", "Né", new Color32(30, 56, 72, 230), PerformDodge, 28, null);
+            RoundButton(dodge, "spd", "Né", new Color32(37, 100, 86, 248), PerformDodge, 26, new Color32(147, 214, 190, 235));
             dodgeCooldown = Cooldown(dodge);
             // five quick item slots under the status bars (empty slots stay as frames)
             for (var i = 0; i < 5; i++)
@@ -545,8 +545,8 @@ namespace IOSVN.TuTien.Core
             var disc = rect.gameObject.AddComponent<Image>();
             var radius = Mathf.Min(rect.sizeDelta.x, rect.sizeDelta.y) * .5f;
             ModernUi.Fill(disc, radius);
-            disc.color = Color.Lerp(color, new Color32(28, 38, 42, 225), .65f);
-            var ring = InkUi.Simple(rect, "Ring", InkUi.White, ringColor ?? (Color)new Color32(164, 182, 179, 190), Vector2.zero);
+            disc.color = Color.Lerp(color, new Color32(18, 29, 26, 240), .30f);
+            var ring = InkUi.Simple(rect, "Ring", InkUi.White, ringColor ?? (Color)new Color32(189, 159, 104, 215), Vector2.zero);
             ring.rectTransform.anchorMin = Vector2.zero; ring.rectTransform.anchorMax = Vector2.one;
             ring.rectTransform.offsetMin = ring.rectTransform.offsetMax = Vector2.zero;
             ModernUi.Ring(ring, radius, 2f);
@@ -569,6 +569,10 @@ namespace IOSVN.TuTien.Core
             {
                 var button = rect.gameObject.AddComponent<Button>();
                 button.targetGraphic = disc;
+                var states = button.colors;
+                states.highlightedColor = new Color32(255, 240, 205, 255);
+                states.pressedColor = new Color32(190, 210, 187, 255);
+                button.colors = states;
                 button.onClick.AddListener(() => click());
             }
             rect.gameObject.AddComponent<UiPressScale>();
