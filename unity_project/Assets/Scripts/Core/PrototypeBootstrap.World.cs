@@ -1431,8 +1431,9 @@ namespace IOSVN.TuTien.Core
         private Button WuxiaHudButton(RectTransform rect, string label, string iconId, Action click, Color? bgColor = null, Color? textColor = null)
         {
             var fill = rect.gameObject.AddComponent<Image>();
-            fill.color = bgColor ?? Panel;
-            ModernSurface(rect, bgColor ?? new Color32(12, 18, 24, 238), 13f, new Color32(232, 196, 120, 135), true);
+            var lacquer = bgColor ?? new Color32(20, 36, 32, 246);
+            fill.color = lacquer;
+            ModernSurface(rect, lacquer, 12f, new Color32(151, 127, 91, 195), true);
 
             var hasIcon = !string.IsNullOrEmpty(iconId);
             if (hasIcon)
@@ -1444,12 +1445,11 @@ namespace IOSVN.TuTien.Core
                 icon.raycastTarget = false;
             }
 
-            var text = AnchoredText(rect, "Text", Clean(label), ModernUi.SemiBold, 17, textColor ?? HudCream, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(hasIcon ? 48 : 10, 0), new Vector2(-10, 0));
+            var text = AnchoredText(rect, "Text", Clean(label), ModernUi.SemiBold, 19, textColor ?? new Color32(248, 235, 205, 255), TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(hasIcon ? 48 : 10, 0), new Vector2(-10, 0));
             text.resizeTextForBestFit = true;
-            text.resizeTextMinSize = 13;
-            text.resizeTextMaxSize = 17;
+            text.resizeTextMinSize = 15;
+            text.resizeTextMaxSize = 19;
             text.raycastTarget = false;
-            PixelUiSkin.ApplyTextTreatment(text);
 
             var button = rect.gameObject.AddComponent<Button>();
             button.targetGraphic = fill;
@@ -1517,6 +1517,7 @@ namespace IOSVN.TuTien.Core
                 ("", "Phóng to", run(() => worldView?.ZoomBy(1.25f))),
                 ("", "Thu nhỏ", run(() => worldView?.ZoomBy(1f / 1.25f))),
             };
+            if (!offlinePreview) items.Add(("scroll", "Sổ truyện", run(OpenVanLinhStory)));
             if (offlinePreview) items.Add(("arrowLeft", "Thoát thế giới", run(() => Confirm("Rời thế giới", "Quay lại màn hình đăng nhập?", "Thoát ra", ExitOfflineWorld))));
             foreach (var item in items)
             {
@@ -1524,6 +1525,62 @@ namespace IOSVN.TuTien.Core
                 rect.SetParent(cells, false);
                 WuxiaHudButton(rect, item.label, string.IsNullOrEmpty(item.icon) ? null : "ui:" + item.icon, item.click);
             }
+        }
+
+        private void OpenVanLinhStory()
+        {
+            if (client == null) { ShowStatus("Chưa kết nối máy chủ."); return; }
+            var panel = Modal("HỒI I · THANH VÂN CỐC", 920f, 650f, out var close);
+            var sceneTitle = Label("Đang mở sổ truyện…", 29, Gold, TextAnchor.MiddleLeft,
+                new Vector2(.07f,.76f), new Vector2(.93f,.87f), panel);
+            var actor = Label("", 20, Gold, TextAnchor.MiddleLeft,
+                new Vector2(.07f,.69f),new Vector2(.93f,.76f),panel);
+            var body = Label("", 24, Cream, TextAnchor.UpperLeft,
+                new Vector2(.07f,.24f),new Vector2(.93f,.67f),panel);
+            body.supportRichText = false;
+            body.resizeTextForBestFit = true; body.resizeTextMinSize = 18; body.resizeTextMaxSize = 24;
+            var responseText = Label("",18,Cream,TextAnchor.MiddleLeft,
+                new Vector2(.07f,.18f),new Vector2(.93f,.24f),panel);
+            var choices = new List<Button>();
+            const string route = "/v1/van-linh-ky/story";
+            void Render(J result, string error)
+            {
+                if (panel == null || !panel.gameObject.activeInHierarchy) return;
+                foreach (var b in choices) if (b != null) { b.gameObject.SetActive(false); Destroy(b.gameObject); }
+                choices.Clear();
+                if (result.IsNull)
+                {
+                    sceneTitle.text="Chưa mở được sổ truyện";
+                    responseText.text=string.IsNullOrWhiteSpace(error)?"Kiểm tra kết nối và thử lại.":error;
+                    choices.Add(Button("Thử lại",new Vector2(.07f,.06f),new Vector2(.46f,.16f),Panel,
+                        () => { close(); OpenVanLinhStory(); },panel));
+                    return;
+                }
+                sceneTitle.text=result["title"].Str("Thanh Vân Cốc");
+                actor.text=result["speaker"].Str();
+                body.text=result["text"].Str();
+                responseText.text=error ?? "";
+                var revision=result["revision"].Int();
+                var row=0;
+                foreach (var option in result["choices"].Items)
+                {
+                    if (row>=2) break;
+                    var choice=option["id"].Str();
+                    var x=row++ == 0 ? .07f : .51f;
+                    choices.Add(Button(option["label"].Str(),new Vector2(x,.06f),new Vector2(x+.42f,.16f),Gold,
+                    () => {
+                        foreach(var b in choices) if(b!=null)b.interactable=false;
+                        responseText.text="Đang lưu lựa chọn…";
+                        client.Post(route,new Dictionary<string,object>{{"choice",choice},{"revision",revision}},
+                            (next,problem)=>{
+                                if(panel==null||!panel.gameObject.activeInHierarchy)return;
+                                if(next.IsNull)client.Get(route,(latest,readError)=>Render(latest,problem??readError));
+                                else Render(next,problem);
+                            });
+                    },panel));
+                }
+            }
+            client.Get(route,Render);
         }
 
         internal void WorldTick() { UpdateMiniPlayer(); TickWorld(); }

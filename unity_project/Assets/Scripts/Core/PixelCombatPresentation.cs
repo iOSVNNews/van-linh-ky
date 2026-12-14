@@ -191,7 +191,7 @@ namespace IOSVN.TuTien.Core
 
         private void BuildGround(BattleMapInfo map)
         {
-            var texture = pvp ? PvpGround() : GroundFor(map, immortalRealm);
+            var texture = pvp ? PvpGround(map) : GroundFor(map, immortalRealm);
             var go = new GameObject("PixelBattleGround", typeof(RectTransform), typeof(RawImage));
             go.transform.SetParent(transform, false);
             Place(go.GetComponent<RectTransform>(), Vector2.zero, Vector2.one);
@@ -203,16 +203,50 @@ namespace IOSVN.TuTien.Core
         /// <summary>Procedurally paints the dedicated terrain returned for the active PvE/PvP mode.</summary>
         internal static Texture2D GroundFor(BattleMapInfo map, bool immortal)
         {
-            var illustrated = IllustratedGroundFor(map);
+            var illustrated = RegionalGround(map, false) ?? IllustratedGroundFor(map);
             if (illustrated != null) return illustrated;
             illustrated = LoadIllustratedGround("battle-pham-pve-hoang-nguyen");
             return illustrated ?? LoadIllustratedGround("battle-pham-small-monster");
         }
 
-        internal static Texture2D PvpGround()
+        internal static Texture2D PvpGround(BattleMapInfo map = null)
         {
-            var arena = LoadIllustratedGround("battle-pham-duel");
+            var regional = RegionalGround(map, true);
+            if (regional != null) return regional;
+            var arena = IllustratedGroundFor(map) ?? LoadIllustratedGround("battle-pham-duel");
             return arena ?? LoadIllustratedGround("battle-pham-small-monster");
+        }
+
+        private static Texture2D RegionalGround(BattleMapInfo map, bool pvp)
+        {
+            // The server selects an ID; it cannot ask Resources to open arbitrary content.
+            var prefix = pvp ? "vlk/pvp/" : "vlk/pve/";
+            var theme = map?.visualThemeId ?? string.Empty;
+            if (!theme.StartsWith(prefix, StringComparison.Ordinal)) return null;
+            // Art can ship one province at a time, with a regional fallback for older clients.
+            const string provincePrefix = "vlk_hunt_map_";
+            if (!pvp && map.id != null && map.id.StartsWith(provincePrefix, StringComparison.Ordinal) &&
+                int.TryParse(map.id.Substring(provincePrefix.Length),
+                    System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture,
+                    out var province) && province >= 1 && province <= 19)
+            {
+                var provinceGround = LoadIllustratedGround("VLK-PvE-map-" +
+                    province.ToString("D2", System.Globalization.CultureInfo.InvariantCulture));
+                if (provinceGround != null) return provinceGround;
+            }
+            switch (theme.Substring(prefix.Length))
+            {
+                case "coast": return LoadIllustratedGround("battle-vlk-coast") ??
+                    LoadIllustratedGround(pvp ? "battle-pham-duel" : "battle-pham-pve-hoang-nguyen");
+                case "forest": return LoadIllustratedGround(pvp ? "battle-pham-duel" : "battle-pham-small-monster");
+                case "highland": return LoadIllustratedGround(pvp ? "VLK-Van-Son-PvP" : "VLK-Van-Son-PvE") ??
+                    LoadIllustratedGround(pvp ? "battle-pham-duel" : "battle-pham-pve-bang-lien");
+                case "stone": return LoadIllustratedGround(pvp ? "battle-pham-sat-phat" : "VLK-PvE-map-07") ??
+                    LoadIllustratedGround("battle-pham-pve-hoang-nguyen");
+                case "cloud": return LoadIllustratedGround(pvp ? "battle-pham-sect-arena" : "VLK-PvE-map-09") ??
+                    LoadIllustratedGround("battle-pham-world-boss");
+                default: return null;
+            }
         }
 
         private static Texture2D IllustratedGroundFor(BattleMapInfo map)

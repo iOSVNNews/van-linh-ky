@@ -67,8 +67,8 @@ namespace IOSVN.TuTien.Core
             pvpArena = root.gameObject.AddComponent<PvpArena>();
             var hud = HudRoot();
             BuildOverlays();
-            // PvP is deliberately one consistent stone ring regardless of queue or realm.
-            var painting = PixelCombatPresentation.PvpGround();
+            var map = BattleMapFromJson(battle["battleMap"]);
+            var painting = PixelCombatPresentation.PvpGround(map);
             pvpArena.Init(this, client, root, hud, battle, painting, new Rect(0, 0, 1, 1));
         }
 
@@ -121,7 +121,11 @@ namespace IOSVN.TuTien.Core
         private Image dimImage;
         private float dimFrom, dimUntil;
         private bool previewHold;
-        private RectTransform backLayer, fighterLayer, fxLayer;
+        private RectTransform worldLayer, backLayer, fighterLayer, fxLayer;
+        private Vector2 panPosition, panVelocity;
+        private RawImage arenaPainting;
+        private Rect arenaCrop;
+        private Vector2 viewportSize;
         private float appliedAt;
         private static readonly Color Cream = new Color32(244, 236, 220, 255);
         private static readonly Color Gold = new Color32(232, 196, 120, 255);
@@ -133,16 +137,22 @@ namespace IOSVN.TuTien.Core
             this.hud = hud;
             arena = root;
             battleId = battle["id"].Str();
+            worldLayer = new GameObject("DuelWorld", typeof(RectTransform)).GetComponent<RectTransform>();
+            worldLayer.SetParent(root, false);
+            worldLayer.anchorMin = worldLayer.anchorMax = new Vector2(.5f, .5f);
+            worldLayer.sizeDelta = ActionBattle.ArenaDisplaySize(root.rect.size);
+            worldLayer.anchoredPosition = Vector2.zero;
+            viewportSize = root.rect.size;
+            arenaCrop = uv;
             if (painting != null)
             {
                 var bg = new GameObject("Scenery", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
-                bg.transform.SetParent(root, false);
+                bg.transform.SetParent(worldLayer, false);
                 var r = bg.rectTransform;
                 r.anchorMin = Vector2.zero; r.anchorMax = Vector2.one; r.offsetMin = r.offsetMax = Vector2.zero;
                 bg.texture = painting;
-                var fit = ProvinceWorld.TextureUv(painting, root.rect.width / root.rect.height);
-                bg.uvRect = new Rect(uv.x + fit.x * uv.width, uv.y + fit.y * uv.height,
-                    uv.width * fit.width, uv.height * fit.height);
+                arenaPainting = bg;
+                bg.uvRect = ActionBattle.ArenaCoverUv(painting, uv, worldLayer.sizeDelta);
                 bg.raycastTarget = false;
             }
             var tint = InkUi.Simple(root, "Tint", InkUi.White, new Color(0, 0, 0, .16f), Vector2.zero);
@@ -158,9 +168,9 @@ namespace IOSVN.TuTien.Core
             var theirs = battle["opponent"];
             meElement = mine["element"].Str("kim");
             foeElement = theirs["element"].Str("kim");
-            backLayer = BattleFx.Layer(root, "BackEffects");
-            fighterLayer = BattleFx.Layer(root, "Fighters");
-            fxLayer = BattleFx.Layer(root, "Effects");
+            backLayer = BattleFx.Layer(worldLayer, "BackEffects");
+            fighterLayer = BattleFx.Layer(worldLayer, "Fighters");
+            fxLayer = BattleFx.Layer(worldLayer, "Effects");
             foe = FighterView.Create(fighterLayer, "Opponent", owner.PvpLook(theirs), FighterView.BattleScale, AvatarComposer.AuraStrength(theirs["realm"].Int()));
             me = FighterView.Create(fighterLayer, "Me", owner.PvpLook(mine), FighterView.BattleScale, AvatarComposer.AuraStrength(mine["realm"].Int()));
             foe.FaceRight = true;
@@ -630,6 +640,14 @@ namespace IOSVN.TuTien.Core
         private void Update()
         {
             if (battle.IsNull) return;
+            var viewNow = arena.rect.size;
+            if (worldLayer != null && viewNow.x > 0f && viewNow.y > 0f && viewNow != viewportSize)
+            {
+                viewportSize = viewNow;
+                worldLayer.sizeDelta = ActionBattle.ArenaDisplaySize(viewNow);
+                if (arenaPainting != null)
+                    arenaPainting.uvRect = ActionBattle.ArenaCoverUv(arenaPainting.texture, arenaCrop, worldLayer.sizeDelta);
+            }
             if (Time.unscaledTime < shakeUntil) shakeOffset = UnityEngine.Random.insideUnitCircle * shakeAmp * ((shakeUntil - Time.unscaledTime) / .3f);
             else { shakeOffset = Vector2.zero; shakeAmp = 0f; }
             if (dimImage != null && !previewHold)
@@ -642,7 +660,7 @@ namespace IOSVN.TuTien.Core
             {
                 var moveSpeed = owner.BattleMoveSpeed();
                 mePos += moveInput * moveSpeed * dt;
-                mePos = ActionBattle.ClampToBattleGround(mePos, arena.rect.size, me.Height);
+                mePos = ActionBattle.ClampToBattleGround(mePos, worldLayer.rect.size, me.Height);
                 if (Mathf.Abs(moveInput.x) > .2f) me.FaceRight = moveInput.x > 0;
             }
             me.Moving = moveInput.sqrMagnitude > .01f && !over;
@@ -650,6 +668,11 @@ namespace IOSVN.TuTien.Core
             var foeLunge = Time.time < foeLungeUntil ? new Vector2(170f, 0) * Mathf.Sin((foeLungeUntil - Time.time) / .28f * Mathf.PI) : Vector2.zero;
             me.Rect.anchoredPosition = mePos + meLunge + shakeOffset;
             foe.Rect.anchoredPosition = foePos + foeLunge + shakeOffset;
+            // Render framing only. PvP actions are still resolved by the server.
+            var focus = Vector2.Lerp(foePos, mePos, .70f);
+            var goal = ActionBattle.ArenaPanTarget(focus, arena.rect.size, worldLayer.rect.size);
+            panPosition = Vector2.SmoothDamp(panPosition, goal, ref panVelocity, .22f, Mathf.Infinity, dt);
+            worldLayer.anchoredPosition = -panPosition;
             meTrail.fillAmount = meTrail.fillAmount < meHp.fillAmount ? meHp.fillAmount : Mathf.MoveTowards(meTrail.fillAmount, meHp.fillAmount, dt * .35f);
             foeTrail.fillAmount = foeTrail.fillAmount < foeHp.fillAmount ? foeHp.fillAmount : Mathf.MoveTowards(foeTrail.fillAmount, foeHp.fillAmount, dt * .35f);
             // cooldowns count down locally from the last server answer

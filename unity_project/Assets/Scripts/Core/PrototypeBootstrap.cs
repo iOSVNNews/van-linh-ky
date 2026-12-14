@@ -668,7 +668,7 @@ namespace IOSVN.TuTien.Core
             SetAtlasOrientation(false);
             if (latestState != null) SetRealmMusic(latestState);
             SafeShowWorld();
-            ShowStatus(choice != null ? $"Chào mừng {choice.name} bước vào Tu Tiên Giới (Ngoại tuyến)!" : "Đã vào thế giới tu tiên ngoại tuyến.");
+            ShowStatus(choice != null ? $"Chào mừng {choice.name} bước vào Vạn Linh Ký (Ngoại tuyến)!" : "Đã vào thế giới tu tiên ngoại tuyến.");
         }
 
         private void ApplyOfflineCharacterChoice(RegisterChoice choice)
