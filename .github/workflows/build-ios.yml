@@ -1,22 +1,6 @@
 name: Tu Tiên Giới iOS build
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'unity_project/**'
-      - 'ipa_server.js'
-      - 'ipa_routes.js'
-      - 'email_auth_store.js'
-      - 'gmail_mailer.js'
-      - 'account_oauth.js'
-      - 'package*.json'
-      - 'tests/**'
-      - 'ipa_core/**'
-      - 'Dockerfile'
-      - '.dockerignore'
-      - '.github/scripts/**'
-      - '.github/workflows/build-ios.yml'
   pull_request:
     paths:
       - 'unity_project/**'
@@ -435,7 +419,7 @@ jobs:
           retention-days: 14
 
       - name: Create release and upload unsigned IPA
-        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.export_ipa && inputs.publish_release) || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+        if: ${{ github.ref == 'refs/heads/main' && vars.VLK_RELEASE_READY == 'true' && github.event_name == 'workflow_dispatch' && inputs.export_ipa && inputs.publish_release }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -467,7 +451,7 @@ jobs:
           retention-days: 14
 
       - name: Create release and upload signed IPA
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.export_signed_ipa && inputs.publish_signed_release }}
+        if: ${{ github.ref == 'refs/heads/main' && vars.VLK_RELEASE_READY == 'true' && github.event_name == 'workflow_dispatch' && inputs.export_signed_ipa && inputs.publish_signed_release }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}

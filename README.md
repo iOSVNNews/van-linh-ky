@@ -1,53 +1,30 @@
-# 🌟 Tính năng nổi bật
+# Vạn Linh Ký
 
-### 1. Bản đồ Thế giới & Thần hành Phi hành
-- **19 Châu rộng lớn (256×160 ô):** Mỗi châu được bao quanh bởi rặng núi biên giới khép kín. Người tu tiên đi bộ sẽ bị núi cao, sông sâu và rừng rậm ngăn lối.
-- **Phi kiếm & Tọa kỵ (Ngự không):** Trang bị vào ô `phiKiem` cho phép bay lượn trên không trung, tạo vệt tiên khí, tăng tốc độ di chuyển và vượt qua địa hình sông núi nội châu.
-- **Thành thị & Kỳ ngộ:** Các đại thành cổ kính có cổng thành, bên trong có giao dịch, truyền tống trận, bảng xếp hạng và gặp gỡ tu sĩ khác.
-- **Quái tuần tra & Boss thế giới:** Yêu thú di chuyển tự do khắp nơi trên bản đồ theo cảnh giới tu vi.
+Kho **bản thử trên iPhone**. Nhánh `main` là bản thử mới nhất, không phải bản phát hành chính thức. Mã trên nhánh và IPA tải được là hai việc khác nhau: IPA chỉ xuất hiện sau khi GitHub dựng thành công.
 
-### 2. Chiến đấu Pixel thời gian thực (PvE & PvP)
-- **Hiệu ứng ngũ hành & Tiên pháp:** 240+ hiệu ứng kỹ năng ngũ hành mượt mà (kiếm khí, cự kiếm thiên giáng, thần long, đài sen, bát quái trận, luân hồi bảo luân, lôi kiếp).
-- **Yêu thú sinh động:** 279 loài yêu thú có hình thể, động tác thở, tung chiêu và trúng đòn riêng biệt. Mỗi quái sở hữu 5 tuyệt kỹ độc môn telegraphed bằng tên chiêu.
-- **Vật phẩm trợ chiến:** Sử dụng đan dược và phù chú ngay trong trận (Hồi Xuân Đan hồi khí huyết, Hồi Linh Đan hồi linh lực, Phù Định Thân làm choáng đối thủ).
-- **Cơ chế chiến đấu kép:** Di chuyển linh hoạt né đòn cảnh báo, tấn công chủ động bằng tay hoặc kích hoạt chế độ tự động xuất chiêu theo thời gian hồi (cooldown).
+## Tải bản thử
 
-### 3. Tùy biến Nhân vật & Trang bị
-- **Dựng hình đa tầng (Avatar3):** Nhân vật ghép từ 17 danh mục (khuôn mặt, kiểu tóc, y phục, vũ khí, hào quang tiên giới, tọa kỵ). Hiển thị trực quan món vũ khí và chiến bào đang mang trên người.
-- **Zoom cận cảnh tạo hình:** Giao diện cuộn giấy cổ phong tự động phóng to gương mặt khi chọn ngũ quan và kiểu tóc, giúp người chơi quan sát từng nét vẽ pixel tinh tế.
-- **Túi đồ thông minh:** 10 ô trang bị quanh nhân vật, phân màu theo phẩm cấp, hỗ trợ lọc danh mục và bảng so sánh thuộc tính nhanh khi thay đồ.
+1. Mở [GitHub Actions → Vạn Linh Ký QA IPA](https://github.com/iOSVNNews/van-linh-ky/actions/workflows/vlk-qa-ipa.yml) và đăng nhập GitHub nếu được hỏi.
+2. Chọn lượt dựng **thành công** trên `main` hoặc `qa/ios`. Ở cuối trang, tải `VanLinhKy-QA-IPA-…` trong mục **Artifacts** rồi giải nén.
+3. Ký `VanLinhKy-QA-unsigned.ipa` bằng chứng chỉ cá nhân của riêng bạn và cài lên iPhone. Sao lưu dữ liệu chơi trước nếu đang dùng bản thử khác.
 
-### 4. Hệ thống Đăng nhập & Bảo mật
-- Giao diện thẻ kính mờ tối màu hiện đại, tối ưu tỉ lệ hiển thị trên cả điện thoại màn hình dọc/ngang lẫn iPad.
-- Đăng nhập/Đăng ký tài khoản tức thì, xác minh bảo mật email qua mã OTP 6 số.
+Nếu không có Artifacts thì lượt đó chưa tạo IPA. [Lượt dựng gần nhất của đợt này](https://github.com/iOSVNNews/van-linh-ky/actions/runs/49280141983) đã qua kiểm tra dữ liệu AWS, nhưng dừng ở bước cài Unity Editor trên máy build GitHub. Nhánh thử lưu IPA trong **Actions**, không tự đăng Releases.
 
----
+## Thử gì trong đợt này?
 
-## 📸 Hình ảnh giao diện
+- **Tạo nhân vật:** `Gương mặt`, `Tóc` và `Trang phục` là các mục riêng. Đổi áo không đổi màu da, mắt hoặc tóc. Đã thử tạo mới, chỉnh sửa, lưu và vào lại bản đồ trong Unity. Hình nhân vật trong trận ngoại tuyến chưa đồng bộ theo trang phục.
+- **Vào trận từ bản đồ:** Ở Vân Châu, chạm quái rồi chọn khiêu chiến. Đã thử nhân vật đi tới quái, vào trận, đánh vỡ vật cản, nhặt đan và trở lại bản đồ. Cảnh thác có lớp nước chuyển động riêng, nhân vật có bóng dưới chân.
+- **Nhạc:** Phàm Giới giữ bản mềm đã duyệt. Tiên Giới dùng *Mặc Triều*, nhẹ và trầm hơn. Hiệu ứng kỹ năng không đổi. Đã kiểm tra vòng lặp và nhập âm thanh trong Unity.
+- **Dữ liệu tải lần đầu:** Cần Internet để tải bộ 35 ảnh bản đồ và chiến trường (khoảng 148 MB) từ kho QA trên AWS trước khi vào chơi. Đã kiểm tra mã SHA-256 của từng file và tải tiếp khi gián đoạn. Chơi ngoại tuyến không cần đăng nhập game, nhưng vẫn cần tải đủ bộ ảnh lần đầu.
 
-### 1. Màn hình Khởi đầu & Đăng nhập
-![Màn hình Đăng nhập](unity_project/docs/login-home.png)
+Các kết quả trên đến từ Unity và kiểm tra tải qua HTTPS. **Chưa xác nhận toàn bộ trên iPhone hoặc trong trận PvP thật.** Kho AWS chỉ chứa ảnh QA và danh sách tải, tách khỏi máy chủ và dữ liệu người chơi.
 
-### 2. Tạo hình Nhân vật Đa tầng
-![Tạo hình Nhân vật](unity_project/docs/game-creator.png)
+## Ảnh giao diện
 
-### 3. Khám phá Thế giới 19 Châu
-![Bản đồ Thế giới](unity_project/docs/game-world.png)
+Ảnh từ dự án để tham khảo bố cục; có thể khác bản đang dựng.
 
-### 4. Chiến đấu Yêu thú Thời gian thực
-![Chiến đấu Yêu thú](unity_project/docs/game-battle.png)
+[Tạo nhân vật](unity_project/docs/game-creator.png) · [Bản đồ](unity_project/docs/game-world.png) · [Chiến đấu](unity_project/docs/game-battle.png) · [Hành trang](unity_project/docs/game-bag.png)
 
-### 5. Hành trang & Trang bị Nhân vật
-![Hành trang & Trang bị](unity_project/docs/game-bag.png)
+## Báo lỗi
 
----
-
-## 🎮 Cách chơi & Trải nghiệm
-
-### 1. Chơi Ngoại tuyến (Offline PVE)
-- Chọn nút **CHƠI NGOẠI TUYẾN** hoặc **THỬ TẠO NHÂN VẬT** ngay tại màn hình đầu tiên mà không cần tạo tài khoản.
-- Toàn bộ dữ liệu 19 châu, săn quái dã ngoại, vượt ải và thu thập chiến lợi phẩm được lưu trữ cục bộ trên thiết bị.
-
-### 2. Chơi Trực tuyến (Online MMO)
-- Đăng ký tài khoản nhanh hoặc qua xác thực email.
-- Trải nghiệm tính năng PvP Đấu trường, chợ giao dịch, trò chuyện và cùng tu luyện với cộng đồng tu sĩ.
+Gửi thiết bị, phiên bản iOS, link lượt Actions và các bước để gặp lại lỗi. Với lỗi hình ảnh hay âm thanh, ảnh chụp hoặc đoạn quay ngắn sẽ giúp kiểm tra nhanh hơn. Không gửi mật khẩu, mã xác minh hoặc khóa ký.

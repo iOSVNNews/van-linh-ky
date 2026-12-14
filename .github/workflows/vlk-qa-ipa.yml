@@ -2,7 +2,11 @@ name: Vạn Linh Ký QA IPA
 
 on:
   push:
-    branches: [qa/ios]
+    branches: [main, qa/ios]
+    paths:
+      - 'unity_project/**'
+      - '.github/workflows/vlk-qa-ipa.yml'
+      - '.github/scripts/vlk_qa_preflight.mjs'
   workflow_dispatch:
 
 permissions:
@@ -14,7 +18,7 @@ concurrency:
 
 jobs:
   check-inputs:
-    if: github.ref == 'refs/heads/qa/ios'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/qa/ios'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -35,7 +39,7 @@ jobs:
 
   build-ipa:
     needs: check-inputs
-    if: github.ref == 'refs/heads/qa/ios' && needs.check-inputs.outputs.ready == 'true'
+    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/qa/ios') && needs.check-inputs.outputs.ready == 'true'
     runs-on: macos-15-intel
     timeout-minutes: 90
     env:
