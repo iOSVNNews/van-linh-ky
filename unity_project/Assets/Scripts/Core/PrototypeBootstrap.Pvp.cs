@@ -67,8 +67,8 @@ namespace IOSVN.TuTien.Core
             pvpArena = root.gameObject.AddComponent<PvpArena>();
             var hud = HudRoot();
             BuildOverlays();
-            // PvP is deliberately one consistent stone ring regardless of queue or realm.
-            var painting = PixelCombatPresentation.PvpGround();
+            var map = BattleMapFromJson(battle["battleMap"]);
+            var painting = PixelCombatPresentation.PvpGround(map);
             pvpArena.Init(this, client, root, hud, battle, painting, new Rect(0, 0, 1, 1));
         }
 

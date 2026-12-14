@@ -19,3 +19,6 @@ Tranh nền mới do dot (OpenAI) dựng cho iOSVN. Nguồn tranh khác và ản
 Hai sân chiến đấu thử có khung logic **1,35 lần chiều ngang và 1,18 lần chiều cao vùng nhìn**. Camera đi theo trong giới hạn cảnh, HUD không dời. Đây là tham số của Vạn Linh Ký, không phải số đo của game tham chiếu. Tầm đánh, giá vật phẩm và xử lý kết quả trên máy chủ không được thay từ bản chỉnh khung này. PvP vẫn theo triển khai cũ: vị trí đối thủ trong cảnh chưa được đồng bộ trực tiếp giữa hai máy. Chưa kiểm tra thời gian chạy ngang, điểm sinh hai phía, rìa map, né đòn hoặc độ mượt trên iPhone.
 
 Bản đồ hành tẩu giữ 19 châu 256 × 160 ô/châu, không sửa dữ liệu va chạm. Bảng thực đo có thể tạo lại bằng `node scripts/vlk-map-audit.js`.
+
+## Nền theo khu vực
+Trên máy chủ thử có bật catalog Vạn Linh Ký, 19 châu được xếp thành 5 nhóm cảnh cho bãi săn PvE và lôi đài PvP: Tịch Lâm, Hải Châu, Vân Sơn, Xích Vân và Thiên Vân. Server khóa lựa chọn cho hết trận; hai đấu thủ nhận cùng một map dù ai hỏi trạng thái trước. Boss/cổ động tiếp tục chọn theo chế độ của chúng, không bị cuốn vào chọn sân theo châu. Tranh mới riêng Hải Châu có bến gỗ ven núi đá vôi. Các nhóm còn lại tận dụng tranh rừng, đá, tuyết và sân rộng đã có; đây là 10 biến thể theo chế độ, không phải 10 ảnh vẽ mới hay 10 lưới va chạm khác nhau.
