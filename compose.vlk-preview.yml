@@ -1,0 +1,10 @@
+# Loopback preview only. Gameplay and accounts are lost when the container stops.
+services:
+  vlk-preview:
+    build: .
+    environment:
+      IPA_VLK_CATALOG_FILE: /app/docs/van-linh-ky/catalog.vi.json
+    ports:
+      - "127.0.0.1:8791:8788"
+    tmpfs:
+      - /data:mode=1777

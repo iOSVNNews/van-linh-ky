@@ -11,6 +11,7 @@ RUN npm ci --omit=dev
 
 COPY ipa_server.js ipa_routes.js email_auth_store.js gmail_mailer.js account_oauth.js ./
 COPY ipa_core ./ipa_core
+COPY docs/van-linh-ky/catalog.vi.json ./docs/van-linh-ky/catalog.vi.json
 
 RUN mkdir -p /data && chown -R node:node /app /data
 USER node
