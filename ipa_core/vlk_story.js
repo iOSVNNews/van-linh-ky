@@ -172,11 +172,32 @@ const hongHoang = {
     'oath-hearing':{
         chapter:'hoi-6',speaker:'Mận',title:'Lời thề dưới lòng sông · Sân đình',
         text:'Mận đọc lớn hai chữ còn lại. Dân giữ được cuốn sổ, nhưng quan lén dúi mảnh giấy vào tay tên lính đứng gần cửa: trạm thượng nguồn đã biết các bạn sẽ tới. Trước thềm, bà Tần hỏi Tần Miên có thể đưa bà đi gặp người thứ mười ba không.',
-        actions:[]
+        actions:[{id:'gather-poling-crews',label:'Nhờ Mận và các nhà chèo đò mở lối',to:'oath-crossing',oathPrep:'ferry-ropes'}]
     },
     'oath-run':{
         chapter:'hoi-6',speaker:'Tần Miên',title:'Lời thề dưới lòng sông · Cửa sau',
         text:'Bạn ôm sổ lội qua mương khi bọn lính còn vây sân trước. Tới bờ bên kia, chuông đình đổ dồn. Quan đã báo rằng bạn đánh cắp bằng chứng rồi bỏ chạy. Không ai trong đình kịp đọc dòng bị cạo; trạm thượng nguồn chưa biết bạn đi đâu.',
+        actions:[{id:'take-culvert',label:'Luồn theo mương, giấu sổ dưới khoang',to:'oath-crossing',oathPrep:'low-water'}]
+    },
+    'oath-crossing':{
+        chapter:'hoi-6',speaker:'Tần Miên',title:'Lời thề dưới lòng sông · Qua cửa đá',
+        text:'Dưới trạm là một bến không có dấu chân người, chỉ có rãnh nước do vật gì quẫy đầu vào đá. Cỗ xích giữ cửa vừa tụt khỏi then. Giao Đá trồi lên giữa lạch; Tần Miên chỉ vào một tấm bia chìm, bảo bạn giữ lối đủ lâu để cô lau bùn trên mặt chữ.',
+        actions:[{id:'fight-stone-drake',label:'Chặn Giao Đá'},{id:'read-oath',label:'Đọc mặt bia Tần Miên vừa lau',to:'oath-slab'}]
+    },
+    'oath-slab':{
+        chapter:'hoi-6',speaker:'Bà Tần',title:'Một lời thề được nói hai lần',
+        text:'Mặt bia không còn tên, chỉ còn lời thề: “Nếu phải chọn, cứ để tôi là người không được gọi về.” Bạn biết câu ấy kết thúc ở đâu trước khi cô lau hết bùn. Bà Tần đặt bát cơm thứ hai xuống bậc đá. Bà bảo từng nghe Dư Hoài bảo một người nhắc lại đúng câu này sau khi đã buộc đò; bà nhìn rõ mặt người ấy, nhưng giờ không thể nói người đó là ai. “Tự bước xuống đò thì có phải tự nguyện không?” bà hỏi.',
+        actions:[{id:'hear-memory',label:'Đưa bà Tần ra cổng để làm chứng',to:'black-tide-witness',oathChoice:'witness'},
+            {id:'take-rubbing',label:'Dập bia rồi giấu bà Tần khỏi lính',to:'black-tide-rubbing',oathChoice:'rubbing'}]
+    },
+    'black-tide-witness':{
+        chapter:'hoi-7',speaker:'Bà Tần',title:'Triều Đen · Người dám nhớ',
+        text:'Bà Tần tự bước ra trước cửa trạm. Lính không cho bà đi tiếp, nhưng cả những người đang đợi đò đều nghe bà kể chuyện dây buộc. Khi bị hỏi có nhớ tên người trên đò không, bà nói: “Không. Nhưng tôi nhớ người ra lệnh không cho cởi dây.”',
+        actions:[]
+    },
+    'black-tide-rubbing':{
+        chapter:'hoi-7',speaker:'Tần Miên',title:'Triều Đen · Một mặt giấy ướt',
+        text:'Dấu chữ đã in lên giấy, nhưng nước dâng làm tấm bia chìm mất. Bà Tần theo lối mương về trước. Tần Miên không ngăn mẹ đi, chỉ đứng nhìn đến khi mất bóng. “Họ sẽ bảo mình tự khắc câu này,” cô nói, “và lần này mẹ không ở đây để cãi.”',
         actions:[]
     }
 };
@@ -202,7 +223,8 @@ function storyRoutes(store,requirePlayer,encounter) {
         ferry:{key:'hoi-1-wolf',flag:'wolfWon',action:'fight-wolf'},
         watch:{key:'hoi-2-bird',flag:'birdWon',action:'fight-bird',unlocks:'read-order'},
         'flood-gate':{key:'hoi-3-sluice',flag:'sluiceWon',action:'fight-sluice',unlocks:'seize-bundle'},
-        'forge-bell':{key:'hoi-4-ash',flag:'ashWon',action:'fight-ash',unlocks:'save-mold'},
+        'forge-bell':{key:'hoi-4-ash',flag:'ashWon',action:'fight-ash',unlocks:'save-mold',prepField:'forgePrep'},
+        'oath-crossing':{key:'hoi-6-drake',flag:'drakeWon',action:'fight-stone-drake',unlocks:'read-oath',prepField:'oathPrep'},
     };
     function recordWin(id,key){
         const state=load({id}),battle=battles[state.scene];
@@ -243,7 +265,15 @@ function storyRoutes(store,requirePlayer,encounter) {
                   +(state.forgePrep==='wet-hide'
                     ? ' Cát phủ lên vai bạn tấm da ướt cần để vượt qua cửa lò.'
                     : ' Xe quặng giữ cửa hẹp lại, Hầu Than phải vòng qua dãy bễ.')
-                : '';
+                : state.scene==='oath-crossing'
+                    ? (state.ledgerChoice==='public'
+                        ? ' Lính trạm đã kéo xích. Mận và các nhà chèo đò giăng dây để bạn khỏi bị hất vào đá.'
+                        : ' Lính chưa thấy bạn qua mương. Bạn chặn một đầu xích khi Giao Đá còn mắc dưới lạch.')
+                    : state.scene==='oath-slab'
+                        ? (state.ledgerChoice==='public'
+                            ? ' Ở đình, người ta giữ cuốn sổ; bạn không thể so trực tiếp nét khắc với dòng bị cạo.'
+                            : ' Bạn mở sổ cạnh bia. Dòng bị cạo và lời thề để trống cùng độ dài, nhưng không có tên nào để đối chiếu.')
+                        : '';
         return {ok:true,chapter:s.chapter||chapter,scene:state.scene,revision:state.revision,title:s.title,speaker:s.speaker,
             ...(state.evidence?{evidence:state.evidence}:{}),...(state.route?{route:state.route}:{}),
             ...(state.prep?{preparation:state.prep}:{}),...(state.orderChoice?{orderChoice:state.orderChoice}:{}),
@@ -252,6 +282,8 @@ function storyRoutes(store,requirePlayer,encounter) {
             ...(state.forgePrep?{forgePreparation:state.forgePrep}:{}),
             ...(state.forgeChoice?{forgeChoice:state.forgeChoice}:{}),
             ...(state.ledgerChoice?{ledgerChoice:state.ledgerChoice}:{}),
+            ...(state.oathPrep?{oathPreparation:state.oathPrep}:{}),
+            ...(state.oathChoice?{oathChoice:state.oathChoice}:{}),
             text:state.clue?s.text+'\n\nDưới lớp men rạn có nét khắc: “Dư Hoài, người khách bên kia bàn.”':state.scene==='ferry'&&state.wolfWon?s.text+(state.version===2?' U Lang đã buông mảnh xương.':' U Lang lùi vào rừng, để lộ chiếc thẻ.'):s.text+proofText,
             choices:available(state).map(({id,label})=>({id,label}))};
     }
@@ -264,7 +296,7 @@ function storyRoutes(store,requirePlayer,encounter) {
             if(!action)fail('Không thể chọn việc này lúc này.');
             const battle=battles[now.scene];
             if(action.id===battle?.action)
-                return {...view(now),battle:encounter.start(user.id,battle.key,now.scene==='forge-bell'?now.forgePrep:now.prep,()=>recordWin(user.id,battle.key))};
+                return {...view(now),battle:encounter.start(user.id,battle.key,now[battle.prepField||'prep'],()=>recordWin(user.id,battle.key))};
             if(action.id==='rescue-keeper'&&encounter.isActive(user.id))
                 fail('Hãy rút khỏi trận U Lang trước khi cứu người giữ mõ.');
             const next={...now,scene:action.to,revision:now.revision+1,
@@ -277,7 +309,9 @@ function storyRoutes(store,requirePlayer,encounter) {
                 ...(action.sluiceChoice?{sluiceChoice:action.sluiceChoice}:{}),
                 ...(action.forgePrep?{forgePrep:action.forgePrep}:{}),
                 ...(action.forgeChoice?{forgeChoice:action.forgeChoice}:{}),
-                ...(action.ledgerChoice?{ledgerChoice:action.ledgerChoice}:{})};
+                ...(action.ledgerChoice?{ledgerChoice:action.ledgerChoice}:{}),
+                ...(action.oathPrep?{oathPrep:action.oathPrep}:{}),
+                ...(action.oathChoice?{oathChoice:action.oathChoice}:{})};
             save(user.id,next);
             return view(next);
         },

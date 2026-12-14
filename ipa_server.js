@@ -134,7 +134,7 @@ function createIpaServer({ port = Number(process.env.IPA_PORT || 8788), host = p
         const currentWorld = C.MAP_BY_ID.get(String(currentTown?.mapId || ''));
         const immortal = currentWorld ? Boolean(currentWorld.ascensionRequired) : Boolean(player?.ascended);
         if (readVanLinhCatalog) {
-            const regional = regionalBattleMap(battle.storyEncounter==='hoi-1-wolf'?'map_1':battle.storyEncounter==='hoi-2-bird'?'map_7':battle.storyEncounter==='hoi-3-sluice'?'map_4':battle.storyEncounter==='hoi-4-ash'?'map_6':currentWorld?.id, modeId);
+            const regional = regionalBattleMap(battle.storyMapId??currentWorld?.id, modeId);
             if (regional) {
                 battle.modeBattleMapId = regional.id;
                 battle.vlkBattleMap = regional;

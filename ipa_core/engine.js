@@ -2,6 +2,24 @@
 // rơi đồ theo từng món và kho của game, trận săn yêu thú thời gian thực.
 // Máy chủ quyết định mọi thứ; client chỉ gửi nút bấm.
 'use strict';
+
+// Only predefined, server-owned story encounters can select a template or battlefield.
+const STORY_ENCOUNTERS = new Map([
+    ['hoi-1-wolf',{mob:'ty_soi_con',name:'U Lang',hp:120,atk:9,def:3,spd:8,map:'map_1',
+        won:'U Lang đã lùi. Trở lại sổ truyện để xem mảnh xương.'}],
+    ['hoi-2-bird',{mob:'kim_si_dieu',name:'Xích Vũ Điểu',hp:210,atk:17,def:8,spd:12,map:'map_7',
+        won:'Trạm đã an toàn. Trở lại sổ truyện để xem tấm lệnh.',
+        preparations:{ward:{shield:.20},shadow:{delay:2500},windbreak:{atk:12}}}],
+    ['hoi-3-sluice',{mob:'kim_giap_ngac',name:'Thú Giữ Cống',hp:245,atk:16,def:12,spd:8,map:'map_4',
+        won:'Đã đánh lui thú giữ cống. Trở lại sổ truyện để chặn người giao lệnh.'}],
+    ['hoi-4-ash',{mob:'thach_hau',name:'Hầu Than',hp:265,atk:17,def:13,spd:8,map:'map_6',
+        won:'Đã đánh lui Hầu Than. Về sổ truyện để quyết định số phận Hạp.',
+        preparations:{'wet-hide':{shield:.25},'ore-cart':{delay:3000}}}],
+    ['hoi-6-drake',{mob:'thanh_y_thuy_giao',name:'Giao Đá',hp:285,atk:18,def:14,spd:9,map:'map_2',
+        won:'Giao Đá đã lặn. Về sổ truyện để đọc lời thề trên bia.',
+        preparations:{'ferry-ropes':{shield:.25},'low-water':{delay:3000}}}],
+]);
+
 const crypto = require('crypto');
 const C = require('./catalog');
 const MAX_BOSS_HP = 100_000_000;
@@ -2063,7 +2081,7 @@ class Battle {
             else if (result === 'timeout') p.final = p.out === 'down' ? 'lose' : (p.out || 'timeout');
             else p.final = p.out === 'escaped' ? 'escaped' : (p.out === 'fled' ? 'fled' : (result === 'fled' ? 'fled' : 'lose'));
             p.summary = this.storyEncounter ? {
-                notes:[p.final==='win'?(this.storyEncounter==='hoi-4-ash'?'Đã đánh lui Hầu Than. Về sổ truyện để quyết định số phận Hạp.':this.storyEncounter==='hoi-3-sluice'?'Đã đánh lui thú giữ cống. Trở lại sổ truyện để chặn người giao lệnh.':this.storyEncounter==='hoi-2-bird'?'Trạm đã an toàn. Trở lại sổ truyện để xem tấm lệnh.':'U Lang đã lùi. Trở lại sổ truyện để xem mảnh xương.'):'Chưa hoàn thành nhiệm vụ. Có thể thử lại từ sổ truyện.']
+                notes:[p.final==='win'?STORY_ENCOUNTERS.get(this.storyEncounter).won:'Chưa hoàn thành nhiệm vụ. Có thể thử lại từ sổ truyện.']
             } : this.game.settleBattle(this, p, now);
         }
         if (this.storyEncounter && result==='win') {
@@ -4027,10 +4045,8 @@ class Game {
     }
 
     startStoryEncounter(userId, encounter, prep, onWin) {
-        const bird = encounter === 'hoi-2-bird';
-        const sluice = encounter === 'hoi-3-sluice';
-        const forge = encounter === 'hoi-4-ash';
-        if (!forge && !bird && !sluice && encounter !== 'hoi-1-wolf') fail('Không có trận truyện này.');
+        const spec = STORY_ENCOUNTERS.get(encounter);
+        if (!spec) fail('Không có trận truyện này.');
         const p = this.requirePlayer(userId);
         const key = String(userId);
         const active = this.activeBattle(key);
@@ -4038,16 +4054,14 @@ class Game {
         if (active || (this.pvpManualBattles?.get(key) && !this.pvpManualBattles.get(key).over))
             fail('Hãy kết thúc trận hiện tại trước.');
         if (p.activeDungeon || p.traveling) fail('Hãy rời bí cảnh hoặc chờ tới nơi trước.');
-        const template = C.MONSTER_BY_ID.get(forge ? 'thach_hau' : sluice ? 'kim_giap_ngac' : bird ? 'kim_si_dieu' : 'ty_soi_con');
-        const hp = forge ? 265 : sluice ? 245 : bird ? 210 : 120;
-        const atk = forge ? 17 : sluice ? 16 : bird ? (prep === 'windbreak' ? 12 : 17) : 9;
-        const battle = new Battle(this, [p], { ...template, name:forge?'Hầu Than':sluice?'Thú Giữ Cống':bird?'Xích Vũ Điểu':'U Lang',
-            realm:0, small:true, explicitStats:true, hp, maxHp:hp, atk, def:forge?13:sluice?12:bird?8:3, spd:bird?12:8 }, this.now());
+        const template = C.MONSTER_BY_ID.get(spec.mob);
+        const perks = spec.preparations && Object.hasOwn(spec.preparations,prep) ? spec.preparations[prep] : {};
+        const battle = new Battle(this, [p], { ...template, name:spec.name, realm:0, small:true,
+            explicitStats:true, hp:spec.hp, maxHp:spec.hp, atk:perks.atk??spec.atk, def:spec.def, spd:spec.spd }, this.now());
         battle.storyEncounter = encounter;
-        if (bird && prep === 'ward') battle.p.shield = Math.round(battle.p.maxHp * .20);
-        if (bird && prep === 'shadow') battle.m.nextAttackAt += 2500;
-        if (forge && prep === 'wet-hide') battle.p.shield = Math.round(battle.p.maxHp * .25);
-        if (forge && prep === 'ore-cart') battle.m.nextAttackAt += 3000;
+        battle.storyMapId = spec.map;
+        if (perks.shield) battle.p.shield = Math.round(battle.p.maxHp * perks.shield);
+        if (perks.delay) battle.m.nextAttackAt += perks.delay;
         battle.onStoryWin = onWin;
         battle.p.storyCooldowns = {};
         // This is a private encounter, not a town hunt; it does not use open-world slots.
