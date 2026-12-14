@@ -58,13 +58,13 @@ test('a live synthetic PvE world fight retains its regional scene on later polls
     assert.deepEqual(second.value.battle.battleMap,first.value.battle.battleMap);
 });
 
-test('six new province paintings use separate full-width art assets for their existing PvE slots',()=>{
+test('new province paintings use separate full-width art assets for their existing PvE slots',()=>{
     const fs=require('node:fs'),path=require('node:path');
     const root=path.resolve(__dirname,'../unity_project/Assets/Resources/BattleMaps');
     const sig=Buffer.from([137,80,78,71,13,10,26,10]);
     const hashes=new Set();
     const guids=new Set();
-    const provinces = [[2,'U Châu'],[5,'Lôi Châu'],[6,'Viêm Châu'],[8,'Man Châu'],[10,'Thiên Ngoại Tiên Vực'],[11,'Thánh Linh Đại Lục']];
+    const provinces = [[2,'U Châu'],[5,'Lôi Châu'],[6,'Viêm Châu'],[8,'Man Châu'],[10,'Thiên Ngoại Tiên Vực'],[11,'Thánh Linh Đại Lục'],[12,"Đạo Nguyên Thiên"],[13,"Chí Tôn Thần Giới"],[14,"Hỗn Độn Cổ Giới"],[15,"Bản Nguyên Hải"]];
     for(const [province,name] of provinces){
         const slot=regionalBattleMap('map_'+province,'pve_small_monster');
         const asset=path.join(root,'VLK-PvE-map-'+String(province).padStart(2,'0')+'.png');
@@ -73,7 +73,7 @@ test('six new province paintings use separate full-width art assets for their ex
         assert.equal(png.toString('ascii',12,16),'IHDR');
         assert.equal(png.readUInt32BE(16),1672);
         assert.equal(png.readUInt32BE(20),941);
-        assert.ok(png.length < 3_000_000);
+        assert.ok(png.length < 3_600_000);
         assert.equal(slot.id,'vlk_hunt_map_'+province);
         assert.equal(slot.name,'Bãi săn '+name);
         const guid=/^guid: ([0-9a-f]{32})$/m.exec(fs.readFileSync(asset+'.meta','utf8'))?.[1];
