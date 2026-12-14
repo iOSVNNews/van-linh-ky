@@ -64,6 +64,7 @@ test('Hồng Hoang branches over the authenticated Unity API and persists three 
     assert.equal(opening.scene,'ferry');
     assert.equal(opening.portrait,'TanMien');
     assert.equal(opening.openingKit.id,'go-set');
+    assert.deepEqual(opening.openingKit.skillIcons,['vlk-sword-rain','vlk-lay-nuong']);
     assert.equal((await choose('borrow-robe',0)).status,409);
     assert.equal((await choose('follow',0)).status,409);
     assert.deepEqual((await call(story,null,a)).json.choices.map(c=>c.id),['rescue-keeper','fight-wolf']);
@@ -131,6 +132,7 @@ test('Hồng Hoang branches over the authenticated Unity API and persists three 
     assert.equal((await character('Nhỏ Muối',c)).status,200);
     const robe=(await choose('borrow-robe',0,c)).json;
     assert.equal(robe.openingKit.id,'van-ti');
+    assert.deepEqual(robe.openingKit.skillIcons,['vlk-bamboo-sweep','vlk-lay-nuong']);
     assert.match(robe.openingKit.gear,/\+4 thủ/);
     let other=(await choose('fight-wolf',1,c)).json.battle;
     assert.deepEqual(other.skills.map(s=>s.id),['vlk-bamboo-sweep','vlk-lay-nuong']);

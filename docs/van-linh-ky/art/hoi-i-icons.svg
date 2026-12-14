@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 640 128" width="640" height="128">
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="0.7" y2="1" gradientUnits="objectBoundingBox">
+      <stop offset="0" stop-color="#273b3d"/><stop offset="1" stop-color="#101e25"/>
+    </linearGradient>
+    <linearGradient id="wood"><stop stop-color="#f3ce8d"/><stop offset="1" stop-color="#ac6647"/></linearGradient>
+    <linearGradient id="cloth" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#9fc7be"/><stop offset="1" stop-color="#415c6d"/></linearGradient>
+    <linearGradient id="water"><stop stop-color="#9df0d0"/><stop offset="1" stop-color="#418eab"/></linearGradient>
+    <g id="badge">
+      <circle cx="64" cy="64" r="54" fill="url(#base)" stroke="#6b6857" stroke-width="2"/>
+      <circle cx="64" cy="64" r="47" fill="none" stroke="#b49764" stroke-opacity=".32" stroke-width="1"/>
+      <path d="M15 64h9m80 0h9M64 15v9m0 80v9" stroke="#e1c58c" stroke-opacity=".45" stroke-width="2"/>
+    </g>
+  </defs>
+  <!-- Kiếm Gỗ Sét: ngạnh bọc đồng, hai dải quấn chuôi chàm. -->
+  <g>
+    <use xlink:href="#badge"/>
+    <g transform="rotate(34 64 64)" stroke-linejoin="round">
+      <path d="M55 85V42l9-24 9 24v43z" fill="url(#wood)" stroke="#382e28" stroke-width="3"/>
+      <path d="M64 30v49m-7-31 12 8-12 8 12 7" fill="none" stroke="#ffdd9e" stroke-opacity=".65" stroke-width="2"/>
+      <path d="M45 81h38l-4 7H49z" fill="#e0b574" stroke="#423631" stroke-width="3"/>
+      <path d="M58 90h12v17l-6 5-6-5z" fill="#779a9d" stroke="#372f31" stroke-width="3"/>
+      <path d="m59 94 10 4m-10 2 10 4" stroke="#263e48" stroke-width="2"/>
+    </g>
+  </g>
+  <!-- Áo Vân Ti: vạt chéo, cổ hẹp, dải vải giữ dáng at a glance. -->
+  <g transform="translate(128)">
+    <use xlink:href="#badge"/>
+    <path d="m53 27 11 7 11-7 21 14 10 24-16 10-7-12 3 37H42l3-37-7 12-16-10 10-24z"
+          fill="url(#cloth)" stroke="#2e424d" stroke-width="4" stroke-linejoin="round"/>
+    <path d="m53 27 11 9 11-9m-22 4 20 30m6-26L49 64m-6 6h42m-41 7h40" fill="none" stroke="#d8d7aa" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M53 82v14m20-14v14" stroke="#b8d5cb" stroke-opacity=".6" stroke-width="2"/>
+  </g>
+  <!-- Rẽ Mưa: một vệt chém sáng với những giọt mưa nhỏ. -->
+  <g transform="translate(256)">
+    <use xlink:href="#badge"/>
+    <path d="M27 89c32-10 55-39 67-68 1 26-15 58-47 78l-19 5 10-8z" fill="#b37a48"/>
+    <path d="M28 94C57 80 86 49 96 21c-3 28-23 59-58 79z" fill="#f7d694"/>
+    <path d="m40 45-5 8m24-27-6 11m34 44-6 11m16-25-5 9" stroke="#8bb6be" stroke-width="3" stroke-linecap="round"/>
+    <path d="M36 94C63 77 85 48 93 27" fill="none" stroke="#fff1c5" stroke-width="2"/>
+  </g>
+  <!-- Quét Mạn: hai lớp sóng dài ngắn, không lẫn với một nhát Rẽ Mưa. -->
+  <g transform="translate(384)">
+    <use xlink:href="#badge"/>
+    <path d="M22 60q26 3 43-15 22-25 39-14-14 0-29 21Q55 76 22 60z" fill="url(#water)"/>
+    <path d="M24 81q23 8 43-8 22-19 39-14-16 2-31 20-21 23-51 2z" fill="#67aec2"/>
+    <path d="M33 60q20 0 39-21 13-14 25-10M39 84q21 0 39-18 9-8 17-8"
+          stroke="#d0f5df" stroke-width="2" stroke-linecap="round" fill="none"/>
+    <circle cx="29" cy="49" r="2" fill="#9de3d1"/><circle cx="91" cy="46" r="2" fill="#9de3d1"/>
+  </g>
+  <!-- Nương Mạn: một mạn gỗ bọc tre cong ôm bát nhỏ, không dùng huy hiệu quân sự. -->
+  <g transform="translate(512)">
+    <use xlink:href="#badge"/>
+    <path d="M31 44 64 32l33 12v21c-3 14-15 28-33 35-18-7-30-21-33-35z"
+          fill="#a47b50" stroke="#e4c68d" stroke-width="3"/>
+    <path d="M41 49 64 40l23 9v15c-3 12-11 22-23 28-12-6-20-16-23-28z" fill="#4d554a"/>
+    <path d="M46 58h36v5H46zm3 8 7 12h16l7-12z" fill="#e6c78e"/>
+    <path d="M36 69c6 12 15 20 28 25 13-5 22-13 28-25" stroke="#f2dbab" stroke-width="2" fill="none"/>
+  </g>
+</svg>

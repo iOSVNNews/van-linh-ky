@@ -1566,6 +1566,19 @@ namespace IOSVN.TuTien.Core
             readingScroll.content = body.rectTransform;
             var responseText = Label("",18,Cream,TextAnchor.MiddleLeft,
                 new Vector2(.07f,.18f),new Vector2(.93f,.24f),panel);
+            var kitStrip=Anchored("StoryStarterIcons",panel,
+                new Vector2(.07f,.238f),new Vector2(.36f,.33f),Vector2.zero,Vector2.zero);
+            var kitIcons=new Image[3];
+            for(var i=0;i<kitIcons.Length;i++)
+            {
+                var artRect=Anchored("StarterIcon"+i,kitStrip,
+                    new Vector2(i/3f,0f),new Vector2((i+1f)/3f,1f),Vector2.zero,Vector2.zero);
+                var icon=artRect.gameObject.AddComponent<Image>();
+                icon.preserveAspect=true;
+                icon.raycastTarget=false;
+                kitIcons[i]=icon;
+            }
+            kitStrip.gameObject.SetActive(false);
             var choices = new List<Button>();
             const string route = "/v1/van-linh-ky/story";
             void Render(J result, string error)
@@ -1579,6 +1592,7 @@ namespace IOSVN.TuTien.Core
                     body.text="";
                     actor.text="";
                     portraitSlot.gameObject.SetActive(false);
+                    kitStrip.gameObject.SetActive(false);
                     responseText.text=string.IsNullOrWhiteSpace(error)?"Kiểm tra kết nối và thử lại.":error;
                     choices.Add(Button("Thử lại",new Vector2(.07f,.06f),new Vector2(.46f,.16f),Panel,
                         () => { close(); OpenVanLinhStory(); },panel));
@@ -1594,9 +1608,18 @@ namespace IOSVN.TuTien.Core
                 portrait.texture=art;
                 portraitSlot.gameObject.SetActive(art!=null);
                 if (art!=null) portraitAspect.aspectRatio=(float)art.width/art.height;
-                readingArea.anchorMin=new Vector2(art != null ? .32f : .07f,.25f);
+                var readingX=art != null ? .32f : .07f;
                 body.text=result["text"].Str();
                 var kit=result["openingKit"];
+                kitIcons[0].sprite=VlkStarterArt.Icon(kit["id"].Str());
+                kitIcons[1].sprite=VlkStarterArt.Icon(kit["skillIcons"][0].Str());
+                kitIcons[2].sprite=VlkStarterArt.Icon(kit["skillIcons"][1].Str());
+                var hasIcons=false;
+                foreach(var icon in kitIcons){icon.enabled=icon.sprite!=null;hasIcons|=icon.enabled;}
+                kitStrip.anchorMin=new Vector2(readingX,.238f);
+                kitStrip.anchorMax=new Vector2(readingX+.29f,.33f);
+                kitStrip.gameObject.SetActive(kit.IsObject&&hasIcons);
+                readingArea.anchorMin=new Vector2(readingX,kit.IsObject&&hasIcons ? .342f : .25f);
                 if (kit.IsObject)
                 {
                     var moves = new List<string>();

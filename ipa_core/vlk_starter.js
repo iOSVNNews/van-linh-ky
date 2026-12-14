@@ -17,6 +17,6 @@ const kits = new Map([
 ]);
 function starterKit(id){return kits.get(id)||null;}
 function starterView(kit){
-    return kit?{id:kit.id,name:kit.name,gear:kit.gear,skills:kit.skills.map(s=>s.name)}:null;
+    return kit?{id:kit.id,name:kit.name,gear:kit.gear,skills:kit.skills.map(s=>s.name),skillIcons:kit.skills.map(s=>s.id)}:null;
 }
 module.exports={starterKit,starterView};

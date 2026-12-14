@@ -97,9 +97,8 @@ namespace IOSVN.TuTien.Core
         {
             // every player skill has its own painted icon now; the generic glyphs stay as a fallback
             var id = skill["id"].Str();
-            if (id == "vlk-sword-rain") return BattleUiIcon("swords");
-            if (id == "vlk-bamboo-sweep") return BattleInkIcons.Skill("Thủy", "thuy");
-            if (id == "vlk-lay-nuong") return BattleUiIcon("shield");
+            var starterSkill = VlkStarterArt.Icon(id);
+            if (starterSkill != null) return starterSkill;
             var paintedSkill = PaintedArt.Skill(id);
             if (paintedSkill != null) return paintedSkill;
             var name = skill["name"].Str().ToLowerInvariant();
