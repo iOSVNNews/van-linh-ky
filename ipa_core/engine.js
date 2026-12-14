@@ -7573,11 +7573,9 @@ class Game {
         const now = this.now();
         const me = battle.p1.userId === uid ? battle.p1 : battle.p2;
         const foe = battle.p1.userId === uid ? battle.p2 : battle.p1;
-        regenerateBattleMp(me, now);
-        regenerateBattleMp(foe, now);
         if (!['attack', 'dodge', 'pass', 'skill'].includes(action)) fail('Thao tác chiến đấu không hợp lệ.');
-        const skillDef = action === 'skill' ? ((me.skills || []).find(s => s.id === skillId) || C.SKILL_BY_ID.get(skillId)) : null;
-        if (action === 'skill' && !skillDef) fail('Không tìm thấy kỹ năng này.');
+        const skillDef = action === 'skill' ? (me.skills || []).find(s => s.id === skillId) : null;
+        if (action === 'skill' && !skillDef) fail('Kỹ năng này không nằm trong bộ chiêu của trận.');
         if (skillDef) {
             const owner = this.player(uid);
             const reqMa = requiredMaForSkill(skillDef);
@@ -7587,6 +7585,21 @@ class Game {
         if (action === 'pass' && !me.stunTurns) fail('Chỉ có thể bỏ lượt khi đang bị khống chế.');
         if (action === 'dodge' && (me.bindTurns || 0) > 0) fail('Đang bị trói, không thể thi triển thân pháp né.');
         if (action === 'attack' && (me.attackReadyAt || 0) > now) fail(`Đòn đánh thường đang hồi, còn ${Math.ceil((me.attackReadyAt - now) / 1000)} giây.`);
+
+        const losesTurn = me.stunTurns > 0 && skillDef?.kind !== 'escape' && !skillDef?.cleanse;
+        if (!losesTurn && action === 'dodge' && (me.dodgeReadyAt || 0) > now)
+            fail(`Thân pháp đang hồi chiêu, còn ${Math.ceil((me.dodgeReadyAt - now) / 1000)} giây.`);
+        if (!losesTurn && skillDef) {
+            const readyAt = me.skillCds?.[skillId] || 0;
+            if (readyAt > now) fail(`[${skillDef.name}] đang hồi chiêu (còn ${Math.ceil((readyAt - now) / 1000)}s)!`);
+            const preview = { mp: me.mp, maxMp: me.maxMp, mpRegenAt: me.mpRegenAt };
+            regenerateBattleMp(preview, now);
+            if (preview.mp < (skillDef.mp || 0))
+                fail(`Linh lực không đủ để thi triển [${skillDef.name}] (cần ${skillDef.mp} LL).`);
+        }
+        // Only accepted actions can tick status effects or update the state.
+        regenerateBattleMp(me, now);
+        regenerateBattleMp(foe, now);
 
         const actorRecord = this.data.players?.[uid];
         const targetRecord = this.data.players?.[String(foe.userId)];
@@ -7614,11 +7627,10 @@ class Game {
 
         // Each combatant acts only after a manual input. A control effect consumes
         // that player's next chosen action; it never triggers an automatic attack.
-        if (me.stunTurns > 0 && skillDef?.kind !== 'escape' && !skillDef?.cleanse) {
+        if (losesTurn) {
             me.stunTurns -= 1;
             battle.log.push(`⛓️ ${me.name} bị khống chế, mất lượt xuất chiêu.`);
         } else if (action === 'dodge') {
-            if ((me.dodgeReadyAt || 0) > now) fail(`Thân pháp đang hồi chiêu, còn ${Math.ceil((me.dodgeReadyAt - now) / 1000)} giây.`);
             me.dodgeUntil = now + 30000;
             me.dodgePending = true;
             me.dodgeReadyAt = now + 6000;
@@ -7626,11 +7638,6 @@ class Game {
             battle.log.push(`💨 ${me.name} thi triển thân pháp né tránh ảo diệu!`);
         } else if (skillDef) {
             me.skillCds = me.skillCds || {};
-            if (me.skillCds[skillId] && me.skillCds[skillId] > now) {
-                const sec = Math.ceil((me.skillCds[skillId] - now) / 1000);
-                fail(`[${skillDef.name}] đang hồi chiêu (còn ${sec}s)!`);
-            }
-            if (me.mp < (skillDef.mp || 0)) fail(`Linh lực không đủ để thi triển [${skillDef.name}] (cần ${skillDef.mp} LL).`);
             me.skillCds[skillId] = now + skillDef.cd * 1000;
             me.mp -= (skillDef.mp || 0);
             me.lastAct = { seq: (me.lastAct?.seq || 0) + 1, act: 'skill', skillId: skillDef.id, name: skillDef.name, kind: skillDef.kind, big: Boolean(skillDef.big), at: now };

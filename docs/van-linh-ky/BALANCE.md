@@ -1,0 +1,14 @@
+# Cân bằng combat và kinh tế · bản đo, chưa bật
+
+**Phạm vi:** Engine Unity cũ có 66 cảnh giới. Catalog mới đang có 4 cảnh giới thử và chỉ là dữ liệu tham chiếu. Bảng 20 cảnh giới mới là đề xuất thiết kế. Không diễn giải số thứ tự cũ là thứ tự 20 cảnh giới mới và không tự chuyển dữ liệu người chơi.
+
+## Combat
+Mô phỏng server đã có 100 lượt/điểm, cấu hình Kiếm/Kim, thiên phú mặc định, không trang bị/kỹ năng/thuốc; quái nhỏ ngang cảnh giới. Ở chỉ số cảnh giới cũ 5, tỉ lệ thắng là 100% và trận thắng trung vị 20,48 giây; các mốc 10, 11 và 15 không thắng trong bộ này; chỉ số 65 lại thắng 100% với 2,24 giây trung vị. Đây là nhóm chuẩn không trang bị để lộ điểm gãy, không phải tỉ lệ thắng của người chơi thật. Ở mẫu PvP hai bên ngang trang bị thử, sát thương đòn thường trung bình tăng từ 5,8% máu ở mốc 0 lên 15,1% ở mốc 65; mục tiêu đề xuất là 5–7% cho đòn thường, 9–15% cho chiêu cơ bản, trần 28% cho cả lần tung tuyệt kỹ ở kèo ngang. Cần đo thêm trang bị chuẩn, phẩm cao và ít nhất ba linh căn theo từng chặng; đừng cân toàn bộ hệ bằng cách tăng sát thương chung. Mục tiêu bản 20 cảnh giới: quái thường 12–18 giây, tinh anh 30–50 giây, boss 85–120 giây, PvP ngang đồ 25–40 giây. Đây là ngưỡng thử, không phải kết quả. Máy chủ xác nhận bộ chiêu của trận và không thay đổi trạng thái do thao tác chưa được chấp nhận.
+
+## Linh thạch
+Mốc kiếm từ quái nhỏ ngang cấp ban ngày (trung điểm mô hình): 683 ở chỉ số cảnh giới cũ 0, 1.194 ở 15, 1.706 ở 30 và 2.901 ở 65. Mức chữa nửa máu tại y quán trong bản cũ lên tới 25.000 ở Phàm giới, 250.000 ở Tiên giới, trước khi tính các khác biệt về loại chữa. Dịch chuyển liên thành đo từ 550 đến 2.000. Có bậc mà sửa đủ bộ sau trận ngốn hơn thu nhập trung bình. Chốt giá mua/bán đan hiếm, nguyên liệu đột phá, phí chợ, phần thưởng cổ động và phục hồi thể lực thành cùng một sổ thu chi; sửa quy tắc cửa hàng/NPC đi cùng nguồn kiếm hợp lệ thay thế, không cắt đột ngột đường tiến của các tài khoản cũ.
+
+`node scripts/vlk-balance-draft.js` tạo bảng tham chiếu cho cả 20 cảnh giới: chữa nửa máu khoảng 0,8 trận thường, dịch chuyển thường 0,45–1,25 trận, dự trù sửa cả bộ tối đa 18% thu nhập từ trận, phí chế đồ phổ thông 6 trận trước nguyên liệu. Mốc đầu thu 680/trận, chữa 550, dịch 310–850; mốc giữa 1.710/trận, chữa 1.370, dịch 770–2.140; mốc chót 2.900/trận, chữa 2.320, dịch 1.310–3.630. Không động vào giá server thật. Thử tối thiểu 20 thắng mỗi nhóm, có chữa/đi đường/tiêu hao thực tế, rồi cân rèn thất bại, rare pity và phần thưởng mỗi hoạt động theo thời gian chơi.
+
+## Thiết bị và phân phối
+Không hỗ trợ jailbreak hoặc cài qua TrollStore. Bản chính thức dùng kênh phân phối được duyệt. Kiểm toàn vẹn thất bại thì dừng phiên game, đưa ra thông báo rõ và không cho phép hành động online; không cố tình tạo crash im lặng hoặc khóa nhầm bản hợp lệ. Kiểm chứng máy chủ và ký dữ liệu là các lớp chính; kiểm tra phía client chỉ bổ trợ. Chưa triển khai kiểm toàn vẹn runtime trên iOS và chưa bật thanh toán thật.
