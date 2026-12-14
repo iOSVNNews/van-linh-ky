@@ -1,0 +1,103 @@
+name: Vạn Linh Ký QA IPA
+
+on:
+  push:
+    branches: [qa/ios]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: van-linh-ky-test-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check-inputs:
+    if: github.ref == 'refs/heads/qa/ios'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      ready: ${{ steps.preflight.outputs.ready }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check QA content (read-only)
+        id: preflight
+        env:
+          VLK_QA_ASSET_CDN_URL: ${{ vars.VLK_QA_ASSET_CDN_URL }}
+          IPA_SERVER_URL: ${{ vars.IPA_SERVER_URL }}
+        run: node .github/scripts/vlk_qa_preflight.mjs
+
+  build-ipa:
+    needs: check-inputs
+    if: github.ref == 'refs/heads/qa/ios' && needs.check-inputs.outputs.ready == 'true'
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    env:
+      IOS_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'com.iosvn.tutiengioi' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: game-ci/unity-builder@v5.0.0
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: unity_project
+          targetPlatform: iOS
+          unityVersion: auto
+          buildsPath: build
+          buildName: VanLinhKyQA
+          buildMethod: IOSVN.TuTien.Editor.IOSBuild.Build
+          customParameters: >-
+            -iosBundleId ${{ env.IOS_BUNDLE_ID }}
+            -ipaServerUrl ${{ vars.IPA_SERVER_URL }}
+            -assetCdnUrl ${{ vars.VLK_QA_ASSET_CDN_URL }}
+            -iosBuildPath ../build/iOS
+            -iosSourceRevision ${{ github.sha }}
+      - name: Compile the exact source revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          project="$(find "$GITHUB_WORKSPACE/build/iOS" -maxdepth 3 -name Unity-iPhone.xcodeproj -print -quit)"
+          test -n "$project"
+          test "$(tr -d '\r\n' < "$(dirname "$project")/iosvn-source-revision.txt")" = "$GITHUB_SHA"
+          python3 .github/scripts/normalize_unity_ios_framework_imports.py "$project"
+          python3 .github/scripts/configure_ios_app_target.py "$project" "$IOS_BUNDLE_ID"
+          xcodebuild -project "$project" -scheme Unity-iPhone -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/qa-derived" \
+            CODE_SIGN_IDENTITY='' CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO clean build
+      - name: Package unsigned IPA for personal signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          app="$(find "$RUNNER_TEMP/qa-derived/Build/Products/Release-iphoneos" -mindepth 1 -maxdepth 1 -type d -name '*.app' -print -quit)"
+          test -n "$app"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")" = "$IOS_BUNDLE_ID"
+          exe="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")"
+          /usr/bin/lipo -verify_arch arm64 "$app/$exe"
+          mkdir -p "$RUNNER_TEMP/vlk-qa-stage/Payload" "$RUNNER_TEMP/vlk-qa-output"
+          copy="$RUNNER_TEMP/vlk-qa-stage/Payload/$(basename "$app")"
+          ditto "$app" "$copy"
+          printf '%s\n' "$GITHUB_SHA" > "$copy/iosvn-source-revision.txt"
+          find "$copy" -type d -name '_CodeSignature' -prune -exec rm -rf {} +
+          find "$copy" -type f -name 'embedded.mobileprovision' -delete
+          out="$RUNNER_TEMP/vlk-qa-output"
+          (cd "$RUNNER_TEMP/vlk-qa-stage" && /usr/bin/zip -qry "$out/VanLinhKy-QA-unsigned.ipa" Payload)
+          /usr/bin/unzip -tq "$out/VanLinhKy-QA-unsigned.ipa"
+          (cd "$out" && /usr/bin/shasum -a 256 VanLinhKy-QA-unsigned.ipa > SHA256SUMS)
+          echo "QA source: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the QA download in Actions, not Releases
+        uses: actions/upload-artifact@v4
+        with:
+          name: VanLinhKy-QA-IPA-${{ github.run_number }}
+          path: ${{ runner.temp }}/vlk-qa-output
+          if-no-files-found: error
+          retention-days: 14
