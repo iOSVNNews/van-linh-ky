@@ -125,11 +125,32 @@ const hongHoang = {
     'forge-homes':{
         chapter:'hoi-4',speaker:'Cát',title:'Lò rèn không tắt · Cầu gãy',
         text:'Nước rút khỏi nhà dân, nhưng cuốn mất cầu lò và xe chở quặng. Bà Cát đứng ở bờ bên kia, thả sợi dây xuống. Bà chỉ xin bạn đưa sang trước một thứ: cái cọc xương.',
-        actions:[]
+        actions:[{id:'cross-rope',label:'Theo dây sang lò',to:'forge-bell',forgePrep:'wet-hide'}]
     },
     'forge-road':{
         chapter:'hoi-4',speaker:'Cát',title:'Lò rèn không tắt · Nhà trôi',
         text:'Đường Gò Sắt còn nguyên. Khi bạn qua cầu, Mận đang dùng than ghi tên từng nhà bị cuốn trên tấm ván cạnh lò. Bà Cát nhìn cái cọc trong tay bạn, rồi đem tấm ván lại đặt cạnh nó.',
+        actions:[{id:'brace-road',label:'Kê xe chở quặng chặn cửa lò',to:'forge-bell',forgePrep:'ore-cart'}]
+    },
+    'forge-bell':{
+        chapter:'hoi-4',speaker:'Cát',title:'Tiếng chuông không người đánh',
+        text:'Cát áp đầu cọc vào khuôn chuông. Miệng khuôn và vết thứ mười ba cùng sứt ở một góc. Hạp đem ra giấy giao chuông, ký nhận ngay trước giờ hạ thủy. Cát chỉ dòng số lò: “Dấu khuôn là của tôi. Phiếu giao cho ai thì phải xem sổ ở Đình Tro.” Bên ngoài, lính gác gọi Hạp là kẻ đúc chuông giả. Chúng giật xích, thả Hầu Than vào lò để đập nốt cái khuôn.',
+        actions:[{id:'fight-ash',label:'Chặn Hầu Than'},{id:'save-mold',label:'Đưa Hạp và khuôn chuông khỏi lò',to:'forge-price'}]
+    },
+    'forge-price':{
+        chapter:'hoi-4',speaker:'Hạp',title:'Một người hoặc một chứng cứ',
+        text:'Hạp chỉ tấm thẻ tre mang tên mình treo ở chấn song. Binh lính biết hiệu mặt và tên ghi trên thẻ, chứ chưa biết mặt anh. Cát có thể nấu chảy tang vật để đánh lạc hướng chúng đủ lâu cho Hạp ra bằng máng tro, nhưng cái dấu sứt cũng sẽ mất. Nếu mang khuôn nguyên vẹn ra cửa trước, Hạp sẽ nhận việc xuất lò để lính ngừng lục. “Bà đừng bảo họ bắt nhầm người,” anh nói. “Chữ ký trên phiếu đúng là của con.”',
+        actions:[{id:'melt-mold',label:'Nấu chảy khuôn, đưa Hạp qua máng tro',to:'ash-witness',forgeChoice:'save-hap'},
+            {id:'keep-mold',label:'Giữ khuôn, để Hạp ra nhận chữ ký',to:'ash-mold',forgeChoice:'save-mold'}]
+    },
+    'ash-witness':{
+        chapter:'hoi-5',speaker:'Hạp',title:'Sổ Đình Tro · Người giao chuông',
+        text:'Hạp thoát ra, mặt lấm tro. Anh đọc cho Tần Miên chép tên người đã lĩnh chuông: Dư Hoài. “Tôi chép theo thẻ tre. Người đưa thẻ không nói một câu.” Vật chứng đã chảy thành đồng lẫn xỉ; lời Hạp chỉ cho bạn biết phải tra tên nào trong sổ.',
+        actions:[]
+    },
+    'ash-mold':{
+        chapter:'hoi-5',speaker:'Cát',title:'Sổ Đình Tro · Khuôn chuông',
+        text:'Hạp quỳ xuống ở cửa trước, hai tay chìa bản giao chuông. Cát quay mặt đi khi nghe xích đóng. Bà trao cho bạn khuôn còn nguyên dấu sứt: nó có thể đối chiếu với bản lưu ở đình, nhưng chỉ Hạp biết người nhận đã đưa thẻ gì.',
         actions:[]
     }
 };
@@ -153,8 +174,9 @@ function storyRoutes(store,requirePlayer,encounter) {
     }
     const battles={
         ferry:{key:'hoi-1-wolf',flag:'wolfWon',action:'fight-wolf'},
-        watch:{key:'hoi-2-bird',flag:'birdWon',action:'fight-bird'},
-        'flood-gate':{key:'hoi-3-sluice',flag:'sluiceWon',action:'fight-sluice'},
+        watch:{key:'hoi-2-bird',flag:'birdWon',action:'fight-bird',unlocks:'read-order'},
+        'flood-gate':{key:'hoi-3-sluice',flag:'sluiceWon',action:'fight-sluice',unlocks:'seize-bundle'},
+        'forge-bell':{key:'hoi-4-ash',flag:'ashWon',action:'fight-ash',unlocks:'save-mold'},
     };
     function recordWin(id,key){
         const state=load({id}),battle=battles[state.scene];
@@ -171,14 +193,13 @@ function storyRoutes(store,requirePlayer,encounter) {
         return state;
     }
     function available(state){
+        const battle=battles[state.scene];
         return scenesFor(state)[state.scene].actions.filter(a=>
             !(a.id==='inspect-bowl'&&state.clue)&&
             !(['fight-wolf','rescue-keeper'].includes(a.id)&&state.wolfWon)&&
             !(a.id==='read'&&!state.wolfWon)&&
-            !(a.id==='fight-bird'&&state.birdWon)&&
-            !(a.id==='read-order'&&!state.birdWon)&&
-            !(a.id==='fight-sluice'&&state.sluiceWon)&&
-            !(a.id==='seize-bundle'&&!state.sluiceWon));
+            !(a.id===battle?.action&&state[battle.flag])&&
+            !(a.id===battle?.unlocks&&!state[battle.flag]));
     }
     function view(state){
         const s=scenesFor(state)[state.scene];
@@ -189,12 +210,21 @@ function storyRoutes(store,requirePlayer,encounter) {
               +(state.evidence==='witness'
                 ? ' Người giữ mõ đối chiếu từng vạch với mười hai tiếng ông đã gõ.'
                 : ' Tần Miên áp phần xương còn dấu son vào đầu cọc: cả hai dùng cùng thứ nhựa son.')
-            : '';
+            : state.scene==='forge-bell'
+                ? (state.floodProof==='courier-stake'
+                    ? ' Kẻ giao lệnh từng mang chiếc cọc; cái khuôn chưa chứng minh hắn đặt lệnh.'
+                    : ' Chiếc cọc vớt ở bờ nay có nguồn gốc, nhưng chưa biết ai cắm nó.')
+                  +(state.forgePrep==='wet-hide'
+                    ? ' Cát phủ lên vai bạn tấm da ướt cần để vượt qua cửa lò.'
+                    : ' Xe quặng giữ cửa hẹp lại, Hầu Than phải vòng qua dãy bễ.')
+                : '';
         return {ok:true,chapter:s.chapter||chapter,scene:state.scene,revision:state.revision,title:s.title,speaker:s.speaker,
             ...(state.evidence?{evidence:state.evidence}:{}),...(state.route?{route:state.route}:{}),
             ...(state.prep?{preparation:state.prep}:{}),...(state.orderChoice?{orderChoice:state.orderChoice}:{}),
             ...(state.floodProof?{floodProof:state.floodProof,floodCost:state.floodCost}:{}),
             ...(state.sluiceChoice?{sluiceChoice:state.sluiceChoice}:{}),
+            ...(state.forgePrep?{forgePreparation:state.forgePrep}:{}),
+            ...(state.forgeChoice?{forgeChoice:state.forgeChoice}:{}),
             text:state.clue?s.text+'\n\nDưới lớp men rạn có nét khắc: “Dư Hoài, người khách bên kia bàn.”':state.scene==='ferry'&&state.wolfWon?s.text+(state.version===2?' U Lang đã buông mảnh xương.':' U Lang lùi vào rừng, để lộ chiếc thẻ.'):s.text+proofText,
             choices:available(state).map(({id,label})=>({id,label}))};
     }
@@ -207,7 +237,7 @@ function storyRoutes(store,requirePlayer,encounter) {
             if(!action)fail('Không thể chọn việc này lúc này.');
             const battle=battles[now.scene];
             if(action.id===battle?.action)
-                return {...view(now),battle:encounter.start(user.id,battle.key,now.prep,()=>recordWin(user.id,battle.key))};
+                return {...view(now),battle:encounter.start(user.id,battle.key,now.scene==='forge-bell'?now.forgePrep:now.prep,()=>recordWin(user.id,battle.key))};
             if(action.id==='rescue-keeper'&&encounter.isActive(user.id))
                 fail('Hãy rút khỏi trận U Lang trước khi cứu người giữ mõ.');
             const next={...now,scene:action.to,revision:now.revision+1,
@@ -217,7 +247,9 @@ function storyRoutes(store,requirePlayer,encounter) {
                 ...(action.prep?{prep:action.prep}:{}),
                 ...(action.orderChoice?{orderChoice:action.orderChoice}:{}),
                 ...(action.floodProof?{floodProof:action.floodProof,floodCost:action.floodCost}:{}),
-                ...(action.sluiceChoice?{sluiceChoice:action.sluiceChoice}:{})};
+                ...(action.sluiceChoice?{sluiceChoice:action.sluiceChoice}:{}),
+                ...(action.forgePrep?{forgePrep:action.forgePrep}:{}),
+                ...(action.forgeChoice?{forgeChoice:action.forgeChoice}:{})};
             save(user.id,next);
             return view(next);
         },

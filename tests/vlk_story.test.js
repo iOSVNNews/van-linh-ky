@@ -6,7 +6,7 @@ const {tmpdir}=require('node:os');
 const {join,resolve}=require('node:path');
 const {once}=require('node:events');
 const {createIpaServer}=require('../ipa_server');
-test('Hồng Hoang branches over the authenticated Unity API and persists three preparations in Hồi II and two entrances to Hồi III',async t=>{
+test('Hồng Hoang branches over the authenticated Unity API and persists three preparations in Hồi II and two Hồi V entrances',async t=>{
     const dataDir=mkdtempSync(join(tmpdir(),'vlk-story-'));
     let app;
     const start=async()=>{
@@ -186,11 +186,52 @@ test('Hồng Hoang branches over the authenticated Unity API and persists three 
     assert.equal(forgeB.chapter,'hoi-4');
     assert.equal(forgeB.sluiceChoice,'save-forge-road');
 
+    const ashA=(await choose('cross-rope',forgeA.revision,a)).json;
+    const ashB=(await choose('brace-road',forgeB.revision,b)).json;
+    assert.equal(ashA.scene,'forge-bell');
+    assert.equal(ashA.forgePreparation,'wet-hide');
+    assert.equal(ashB.forgePreparation,'ore-cart');
+    assert.match(ashA.text,/vớt ở bờ/);
+    assert.match(ashB.text,/từng mang chiếc cọc/);
+    assert.equal((await choose('keep-mold',ashA.revision,a)).status,409);
+    assert.equal((await choose('save-mold',ashA.revision,a)).status,409);
+    const forgeBattleA=(await choose('fight-ash',ashA.revision,a)).json.battle;
+    assert.equal(forgeBattleA.storyEncounter,'hoi-4-ash');
+    assert.equal(forgeBattleA.m.name,'Hầu Than');
+    assert.equal(forgeBattleA.battleMap.id,'vlk_hunt_map_6');
+    assert.equal(forgeBattleA.p.shield,Math.round(forgeBattleA.p.maxHp*.25));
+    assert.equal((await fight('flee',a)).json.battle.result,'fled');
+    assert.equal((await choose('save-mold',ashA.revision,a)).status,409);
+    const forgeRetry=(await choose('fight-ash',ashA.revision,a)).json.battle;
+    assert.notEqual(forgeRetry.id,forgeBattleA.id);
+    await doWin(a,forgeRetry);
+    assert.deepEqual(economy(),existing);
+    assert.equal((await choose('save-mold',ashA.revision,a)).status,409);
+    const priceA=(await choose('save-mold',ashA.revision+1,a)).json;
+    const hap=(await choose('melt-mold',priceA.revision,a)).json;
+    assert.equal(hap.chapter,'hoi-5');
+    assert.equal(hap.scene,'ash-witness');
+    assert.equal(hap.forgeChoice,'save-hap');
+    assert.equal((await choose('keep-mold',priceA.revision,a)).status,409);
+
+    const forgeBattleB=(await choose('fight-ash',ashB.revision,b)).json.battle;
+    const forgeGameB=app.game.battle([...app.game.battles.keys()].find(id=>app.game.battle(id).id===forgeBattleB.id));
+    assert.equal(forgeGameB.m.nextAttackAt-forgeGameB.startAt,5000);
+    assert.equal(forgeBattleB.p.shield,0);
+    await doWin(b,forgeBattleB);
+    const priceB=(await choose('save-mold',ashB.revision+1,b)).json;
+    const mold=(await choose('keep-mold',priceB.revision,b)).json;
+    assert.equal(mold.chapter,'hoi-5');
+    assert.equal(mold.scene,'ash-mold');
+    assert.equal(mold.forgeChoice,'save-mold');
+
     const stopped=once(app.server,'close');
     app.close();await stopped;await start();
     const signedIn=(await call('/api/auth/account/login',{identity:'vanlan',password:pw})).json.accessToken;
     const restored=(await call(story,null,signedIn)).json;
-    assert.equal(restored.scene,'forge-homes');assert.equal(restored.revision,13);assert.equal(restored.chapter,'hoi-4');
+    assert.deepEqual(restored,hap);
+    const signedInB=(await call('/api/auth/account/login',{identity:'duhoai',password:pw})).json.accessToken;
+    assert.deepEqual((await call(story,null,signedInB)).json,mold);
     assert.equal(restored.floodProof,'bank-stake');assert.equal(restored.floodCost,'courier-escaped');
     assert.equal(restored.orderChoice,'warn');
     assert.equal(restored.route,'pursuit');assert.equal(restored.evidence,'bone');
