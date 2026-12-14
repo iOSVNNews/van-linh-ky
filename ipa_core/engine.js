@@ -2063,7 +2063,7 @@ class Battle {
             else if (result === 'timeout') p.final = p.out === 'down' ? 'lose' : (p.out || 'timeout');
             else p.final = p.out === 'escaped' ? 'escaped' : (p.out === 'fled' ? 'fled' : (result === 'fled' ? 'fled' : 'lose'));
             p.summary = this.storyEncounter ? {
-                notes:[p.final==='win'?'U Lang đã lùi. Trở lại sổ truyện để xem chiếc thẻ.':'Chưa lấy được thẻ. Có thể thử lại từ sổ truyện.']
+                notes:[p.final==='win'?(this.storyEncounter==='hoi-2-bird'?'Trạm đã an toàn. Trở lại sổ truyện để xem tấm lệnh.':'U Lang đã lùi. Trở lại sổ truyện để xem mảnh xương.'):'Chưa hoàn thành nhiệm vụ. Có thể thử lại từ sổ truyện.']
             } : this.game.settleBattle(this, p, now);
         }
         if (this.storyEncounter && result==='win') {
@@ -4026,18 +4026,24 @@ class Game {
         return battle;
     }
 
-    startStoryWolf(userId, onWin) {
+    startStoryEncounter(userId, encounter, prep, onWin) {
+        const bird = encounter === 'hoi-2-bird';
+        if (!bird && encounter !== 'hoi-1-wolf') fail('Không có trận truyện này.');
         const p = this.requirePlayer(userId);
         const key = String(userId);
         const active = this.activeBattle(key);
-        if (active?.storyEncounter === 'hoi-1-wolf') return active;
+        if (active?.storyEncounter === encounter) return active;
         if (active || (this.pvpManualBattles?.get(key) && !this.pvpManualBattles.get(key).over))
             fail('Hãy kết thúc trận hiện tại trước.');
         if (p.activeDungeon || p.traveling) fail('Hãy rời bí cảnh hoặc chờ tới nơi trước.');
-        const wolf = C.MONSTER_BY_ID.get('ty_soi_con');
-        const battle = new Battle(this, [p], { ...wolf, name:'U Lang', realm:0, explicitStats:true,
-            hp:120, maxHp:120, atk:9, def:3, spd:8 }, this.now());
-        battle.storyEncounter = 'hoi-1-wolf';
+        const template = C.MONSTER_BY_ID.get(bird ? 'kim_si_dieu' : 'ty_soi_con');
+        const hp = bird ? 210 : 120;
+        const atk = bird ? (prep === 'windbreak' ? 12 : 17) : 9;
+        const battle = new Battle(this, [p], { ...template, name:bird?'Xích Vũ Điểu':'U Lang',
+            realm:0, small:true, explicitStats:true, hp, maxHp:hp, atk, def:bird?8:3, spd:bird?12:8 }, this.now());
+        battle.storyEncounter = encounter;
+        if (bird && prep === 'ward') battle.p.shield = Math.round(battle.p.maxHp * .20);
+        if (bird && prep === 'shadow') battle.m.nextAttackAt += 2500;
         battle.onStoryWin = onWin;
         battle.p.storyCooldowns = {};
         // This is a private encounter, not a town hunt; it does not use open-world slots.

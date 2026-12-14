@@ -17,3 +17,15 @@ truyện trước được giữ nguyên phiên bản và tiến độ. Trận U
 bộ đánh, né và kỹ năng của game; không trừ thể lực, đồ dùng hoặc thưởng
 săn thường. Có thể rút lui. Chưa dựng bản đồ lũ, hoạt cảnh nhát đao hay
 nhiệm vụ sau cảnh mở đầu Hồi II. Chưa kiểm thử thiết bị.
+
+## Hồi II · Đèo không tiếng vọng
+
+Lối có nhân chứng cho phép chống xà tạo khiên; lối bị truy đuổi cho
+phép tắt đèn và có thêm 2,5 giây trước đòn đầu của Xích Vũ Điểu; lối
+gùi muối cho phép căng buồm cản gió, làm giảm chỉ số công của chim.
+Ba chuẩn bị do máy chủ xác định từ nhánh truyện. Thắng trận giữ trạm
+trên nền Xích Vân mới được xem tấm lệnh, rồi có thể báo cho Bãi Bồi
+chuẩn bị thuyền hoặc lần theo người giữ chìa cống. Hai lựa chọn mở
+Hồi III ở hai địa điểm khác nhau. Chưa có bản đồ sông lũ hay giải cứu
+dân làng trên thiết bị; sân đấu và sprite tạm dùng nền Xích Vân và
+hình Kim Sí Điêu có sẵn.

@@ -68,16 +68,37 @@ const hongHoang = {
     ridge:{
         chapter:'hoi-2',speaker:'Nguyệt',title:'Đèo không tiếng vọng · Nhân chứng',
         text:'Nguyệt nhận ra nhịp mõ trước khi nhìn thấy đoàn người. Chị cho ông giữ mõ vào lán, rồi tắt đèn ngoài cửa. Ở bàn bên, người dẫn đường của Dư Hoài đã ghi tên ông vào danh sách người chết. Nguyệt vừa thấy danh sách được mang tới trước khi con đò cập bến.',
-        actions:[]
+        actions:[{id:'brace-beam',label:'Chống xà, che cho người giữ mõ',to:'watch',prep:'ward'}]
     },
     pursuit:{
         chapter:'hoi-2',speaker:'Nguyệt',title:'Đèo không tiếng vọng · Bị truy đuổi',
         text:'Toán săn tới trạm trước hai mẹ con. Chúng gọi Tần Miên là kẻ phá khế. Nguyệt không cho ai mở cửa, nhưng lách qua khe ván đưa bạn một tấm lệnh đã đóng dấu. Lệnh truy đuổi được đóng từ trước giờ hạ thủy.',
-        actions:[]
+        actions:[{id:'douse-lamps',label:'Tắt đèn, dẫn toán săn đi lạc',to:'watch',prep:'shadow'}]
     },
     salt:{
         chapter:'hoi-2',speaker:'Nguyệt',title:'Đèo không tiếng vọng · Lối muối',
         text:'Nguyệt tìm thấy các bạn dưới sàn lán cân muối. Chị đặt mảnh xương bên một tấm lệnh có dấu tay đen giống hệt. Lệnh ấy yêu cầu khóa đường đèo trước giờ hạ thủy. Chị hỏi ai đã báo cho Dư Hoài biết con đò nào sẽ rời làng đêm nay.',
+        actions:[{id:'raise-sail',label:'Căng buồm muối cản gió quật',to:'watch',prep:'windbreak'}]
+    },
+    watch:{
+        chapter:'hoi-2',speaker:'Nguyệt',title:'Giữ trạm đến rạng sáng',
+        text:'Tiếng chân của toán săn mất hẳn. Nguyệt ngẩng đầu: trên mái, một con chim lông đỏ đang rút dần từng chiếc đinh giữ ngói. Dưới sân còn người chưa kịp qua hẻm đá. Chị cầm cuộn lệnh chạy xuống, bảo bạn giữ sân đủ lâu cho người cuối cùng đi khỏi.',
+        actions:[{id:'fight-bird',label:'Chặn Xích Vũ Điểu'},{id:'read-order',label:'Xem lệnh đóng đèo',to:'order'}]
+    },
+    order:{
+        chapter:'hoi-2',speaker:'Kỷ Xích',title:'Con dấu dưới lớp sáp',
+        text:'Nguyệt hơ tấm lệnh trên ngọn đèn. Lớp sáp chảy để lộ dấu khác bên dưới: dấu của người giữ cống Bãi Bồi. Kỷ Xích nói ông dùng nó để mở một lối thoát cho dân. Nhưng giờ ghi trên tấm lệnh lại sớm hơn con nước. Nếu đem bản sao xuống làng, họ có thể rời đi trước khi cống mở. Nếu giữ nguyên niêm rồi lần theo người giao lệnh, bạn có cơ hội gặp kẻ đã đặt giờ.',
+        actions:[{id:'warn-village',label:'Gửi bản sao xuống Bãi Bồi',to:'flood-bank',orderChoice:'warn'},
+            {id:'tail-courier',label:'Giữ niêm, theo người giao lệnh',to:'flood-gate',orderChoice:'trace'}]
+    },
+    'flood-bank':{
+        chapter:'hoi-3',speaker:'Mận',title:'Sông dâng ngang cửa · Bến làng',
+        text:'Mận đã kéo hai thuyền lên trước cửa đình nhờ bản sao đến kịp. Nhưng người giao lệnh nhận ra dấu sáp bị lộ. Ông cắt qua bờ đối diện, đem theo chiếc chìa cống.',
+        actions:[]
+    },
+    'flood-gate':{
+        chapter:'hoi-3',speaker:'Lẫm',title:'Sông dâng ngang cửa · Sau cống',
+        text:'Bạn nhận ra người giao lệnh nhờ sợi dây muối buộc quanh cổ tay. Hắn đưa chìa cho Lẫm qua chấn song. Bên kia bờ, dân làng vẫn để thuyền trên bãi cao. Không ai nhận được lời báo nước.',
         actions:[]
     }
 };
@@ -99,15 +120,20 @@ function storyRoutes(store,requirePlayer,encounter) {
         try{store.flush();}
         catch(e){if(previous)store.data.players[id]=old;else delete store.data.players[id];throw e;}
     }
-    function recordWin(id){
-        const state=load({id});
-        if(state.scene==='ferry'&&!state.wolfWon)
-            save(id,{...state,wolfWon:true,revision:state.revision+1});
+    const battles={
+        ferry:{key:'hoi-1-wolf',flag:'wolfWon',action:'fight-wolf'},
+        watch:{key:'hoi-2-bird',flag:'birdWon',action:'fight-bird'},
+    };
+    function recordWin(id,key){
+        const state=load({id}),battle=battles[state.scene];
+        if(battle?.key===key&&!state[battle.flag])
+            save(id,{...state,[battle.flag]:true,revision:state.revision+1});
     }
     function loadProgress(user){
         const state=load(user);
-        if(state.scene==='ferry'&&!state.wolfWon&&encounter.hasWon(user.id)) {
-            recordWin(user.id);
+        const battle=battles[state.scene];
+        if(battle&&!state[battle.flag]&&encounter.hasWon(user.id,battle.key)) {
+            recordWin(user.id,battle.key);
             return load(user);
         }
         return state;
@@ -116,12 +142,15 @@ function storyRoutes(store,requirePlayer,encounter) {
         return scenesFor(state)[state.scene].actions.filter(a=>
             !(a.id==='inspect-bowl'&&state.clue)&&
             !(['fight-wolf','rescue-keeper'].includes(a.id)&&state.wolfWon)&&
-            !(a.id==='read'&&!state.wolfWon));
+            !(a.id==='read'&&!state.wolfWon)&&
+            !(a.id==='fight-bird'&&state.birdWon)&&
+            !(a.id==='read-order'&&!state.birdWon));
     }
     function view(state){
         const s=scenesFor(state)[state.scene];
         return {ok:true,chapter:s.chapter||chapter,scene:state.scene,revision:state.revision,title:s.title,speaker:s.speaker,
             ...(state.evidence?{evidence:state.evidence}:{}),...(state.route?{route:state.route}:{}),
+            ...(state.prep?{preparation:state.prep}:{}),...(state.orderChoice?{orderChoice:state.orderChoice}:{}),
             text:state.clue?s.text+'\n\nDưới lớp men rạn có nét khắc: “Dư Hoài, người khách bên kia bàn.”':state.scene==='ferry'&&state.wolfWon?s.text+(state.version===2?' U Lang đã buông mảnh xương.':' U Lang lùi vào rừng, để lộ chiếc thẻ.'):s.text,
             choices:available(state).map(({id,label})=>({id,label}))};
     }
@@ -132,14 +161,17 @@ function storyRoutes(store,requirePlayer,encounter) {
             if(!body||!Number.isSafeInteger(body.revision)||body.revision!==now.revision)fail('Cảnh đã đổi. Mở lại để đọc tiếp.');
             const action=available(now).find(a=>a.id===body.choice);
             if(!action)fail('Không thể chọn việc này lúc này.');
-            if(action.id==='fight-wolf')
-                return {...view(now),battle:encounter.start(user.id,()=>recordWin(user.id))};
+            const battle=battles[now.scene];
+            if(action.id===battle?.action)
+                return {...view(now),battle:encounter.start(user.id,battle.key,now.prep,()=>recordWin(user.id,battle.key))};
             if(action.id==='rescue-keeper'&&encounter.isActive(user.id))
                 fail('Hãy rút khỏi trận U Lang trước khi cứu người giữ mõ.');
             const next={...now,scene:action.to,revision:now.revision+1,
                 ...(action.id==='inspect-bowl'?{clue:true}:{}),
                 ...(action.evidence?{evidence:action.evidence}:{}),
-                ...(action.route?{route:action.route}:{})};
+                ...(action.route?{route:action.route}:{}),
+                ...(action.prep?{prep:action.prep}:{}),
+                ...(action.orderChoice?{orderChoice:action.orderChoice}:{})};
             save(user.id,next);
             return view(next);
         },

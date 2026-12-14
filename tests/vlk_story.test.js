@@ -6,7 +6,7 @@ const {tmpdir}=require('node:os');
 const {join,resolve}=require('node:path');
 const {once}=require('node:events');
 const {createIpaServer}=require('../ipa_server');
-test('Hồng Hoang branches over the authenticated Unity API and persists three entrances to Hồi II',async t=>{
+test('Hồng Hoang branches over the authenticated Unity API and persists three preparations in Hồi II and two entrances to Hồi III',async t=>{
     const dataDir=mkdtempSync(join(tmpdir(),'vlk-story-'));
     let app;
     const start=async()=>{
@@ -103,12 +103,66 @@ test('Hồng Hoang branches over the authenticated Unity API and persists three 
     assert.equal(salt.chapter,'hoi-2'); assert.equal(salt.route,'salt');
     assert.notEqual(pursuit.text,salt.text);
     assert.notEqual(salt.text,witness.text);
+    const prepare=async(token,choice,state,prep)=> {
+        const result=await choose(choice,state.revision,token);
+        assert.equal(result.status,200);
+        assert.equal(result.json.scene,'watch');
+        assert.equal(result.json.preparation,prep);
+        assert.equal((await choose('read-order',result.json.revision,token)).status,409);
+        return result.json.revision;
+    };
+    const fightBird=async(token,rev)=>{
+        const started=await choose('fight-bird',rev,token);
+        assert.equal(started.status,200);
+        assert.equal(started.json.battle.storyEncounter,'hoi-2-bird');
+        assert.equal(started.json.battle.battleMap.id,'vlk_hunt_map_7');
+        assert.equal(started.json.battle.m.name,'Xích Vũ Điểu');
+        return started.json.battle;
+    };
+    const doWin=async(token,battle)=>{
+        for(let i=0;i<70&&!battle.over;i++){
+            now+=350;
+            battle=(await fight('attack',token)).json.battle;
+        }
+        assert.equal(battle.result,'win');
+    };
+    const shadow=await prepare(a,'douse-lamps',pursuit,'shadow');
+    const ward=await prepare(b,'brace-beam',witness,'ward');
+    const wind=await prepare(c,'raise-sail',salt,'windbreak');
+    let fightA=await fightBird(a,shadow);
+    assert.equal((await fight('flee',a)).json.battle.result,'fled');
+    assert.equal((await choose('read-order',shadow,a)).status,409);
+    fightA=await fightBird(a,shadow);
+    const warned=(await choose('read-order',shadow,a)); // old U Lang win cannot unlock the bird's clue
+    assert.equal(warned.status,409);
+    const gameA=[...app.game.battles.values()].find(x=>x.id===fightA.id);
+    assert.equal(gameA.m.nextAttackAt-gameA.startAt,4500);
+    await doWin(a,fightA);
+    assert.equal((await choose('read-order',shadow,a)).status,409);
+    const reportA=(await choose('read-order',shadow+1,a)).json;
+    assert.equal(reportA.scene,'order');
+    const floodBank=(await choose('warn-village',reportA.revision,a)).json;
+    assert.equal(floodBank.chapter,'hoi-3'); assert.equal(floodBank.orderChoice,'warn');
+
+    const fightB=await fightBird(b,ward);
+    assert.equal(fightB.p.shield,Math.round(fightB.p.maxHp*.2));
+    await doWin(b,fightB);
+    const reportB=(await choose('read-order',ward+1,b)).json;
+    const floodGate=(await choose('tail-courier',reportB.revision,b)).json;
+    assert.equal(floodGate.chapter,'hoi-3'); assert.equal(floodGate.orderChoice,'trace');
+    assert.notEqual(floodGate.text,floodBank.text);
+
+    const fightC=await fightBird(c,wind);
+    assert.equal([...app.game.battles.values()].find(x=>x.id===fightC.id).m.atk,12);
+    await doWin(c,fightC);
+    assert.equal((await choose('read-order',wind+1,c)).json.scene,'order');
 
     const stopped=once(app.server,'close');
     app.close();await stopped;await start();
     const signedIn=(await call('/api/auth/account/login',{identity:'vanlan',password:pw})).json.accessToken;
     const restored=(await call(story,null,signedIn)).json;
-    assert.equal(restored.scene,'pursuit');assert.equal(restored.revision,5);assert.equal(restored.chapter,'hoi-2');
+    assert.equal(restored.scene,'flood-bank');assert.equal(restored.revision,9);assert.equal(restored.chapter,'hoi-3');
+    assert.equal(restored.orderChoice,'warn');
     assert.equal(restored.route,'pursuit');assert.equal(restored.evidence,'bone');
 });
 

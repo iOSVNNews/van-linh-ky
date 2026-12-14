@@ -134,7 +134,7 @@ function createIpaServer({ port = Number(process.env.IPA_PORT || 8788), host = p
         const currentWorld = C.MAP_BY_ID.get(String(currentTown?.mapId || ''));
         const immortal = currentWorld ? Boolean(currentWorld.ascensionRequired) : Boolean(player?.ascended);
         if (readVanLinhCatalog) {
-            const regional = regionalBattleMap(battle.storyEncounter==='hoi-1-wolf'?'map_1':currentWorld?.id, modeId);
+            const regional = regionalBattleMap(battle.storyEncounter==='hoi-1-wolf'?'map_1':battle.storyEncounter==='hoi-2-bird'?'map_7':currentWorld?.id, modeId);
             if (regional) {
                 battle.modeBattleMapId = regional.id;
                 battle.vlkBattleMap = regional;
@@ -380,12 +380,12 @@ function createIpaServer({ port = Number(process.env.IPA_PORT || 8788), host = p
         const storyStore = new GameStore(path.join(dataDir, 'vlk_story_data.json'));
         Object.assign(routes, storyRoutes(storyStore, id => game.player(id), {
             isActive: id => game.activeBattle(id)?.storyEncounter==='hoi-1-wolf',
-            hasWon: id => {
+            hasWon: (id,key) => {
                 const battle = game.battle(id);
-                return battle?.storyEncounter==='hoi-1-wolf'&&battle.result==='win';
+                return battle?.storyEncounter===key&&battle.result==='win';
             },
-            start: (id,onWin) => {
-                const battle = game.startStoryWolf(id, () => {
+            start: (id,key,prep,onWin) => {
+                const battle = game.startStoryEncounter(id,key,prep,() => {
                     try { onWin(); }
                     catch (err) { logger.error('[VLK story] Could not save encounter result:', err.message); throw err; }
                 });
