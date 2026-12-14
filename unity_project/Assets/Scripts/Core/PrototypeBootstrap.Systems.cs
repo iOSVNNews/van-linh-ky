@@ -50,6 +50,7 @@ namespace IOSVN.TuTien.Core
         /// </summary>
         private void OpenBagScreen()
         {
+            if (offlinePreview) { ShowOfflineInventory(); return; }
             var back = BackTarget();
             var player = hub["player"];
             var body = OpenScreen("Hành Trang", $"{player["bag"].Count}/{player["bagSize"].Int(30)} ô · Kho {player["kho"].Count}/{player["khoSize"].Int(80)}", "hanh_trang", back);

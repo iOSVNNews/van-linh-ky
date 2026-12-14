@@ -42,7 +42,7 @@ namespace IOSVN.TuTien.Core
         }
 
         [Serializable] private sealed class OfflineInventoryStack { public string id; public int quantity; }
-        [Serializable] private sealed class OfflineProgressSave { public int hp = 240; public int kills; public int stones = 30000; public int realmIndex; public int experience; public string currentTownId; public string monClass = "kiem"; public List<OfflineInventoryStack> items = new List<OfflineInventoryStack>(); }
+        [Serializable] private sealed class OfflineProgressSave { public int hp = 240; public int kills; public int stones = 30000; public int realmIndex; public int experience; public string currentTownId; public string monClass = "kiem"; public List<OfflineInventoryStack> items = new List<OfflineInventoryStack>(); public List<VlkWornItem> worn = new List<VlkWornItem>(); }
 
         private static readonly Color Ink = new Color32(13, 18, 27, 255);
         private static readonly Color Panel = new Color32(25, 33, 43, 255);
@@ -2102,9 +2102,10 @@ namespace IOSVN.TuTien.Core
                     if (!PlayerPrefs.HasKey(backupKey)) PlayerPrefs.SetString(backupKey, saved);
                 }
             }
+            var freshSave = string.IsNullOrEmpty(saved) || offlineProgress == null;
             if (offlineProgress == null) offlineProgress = new OfflineProgressSave();
             if (offlineProgress.items == null) offlineProgress.items = new List<OfflineInventoryStack>();
-            if (offlineProgress.items.Count == 0)
+            if (freshSave && offlineProgress.items.Count == 0)
             {
                 AddOfflineInventory("moc_kiem", 1);
                 AddOfflineInventory("bo_y", 1);
@@ -2112,6 +2113,7 @@ namespace IOSVN.TuTien.Core
             }
             offlineProgress.realmIndex = VlkOfflineProgression.ClampRealm(offlineProgress.realmIndex);
             offlineProgress.experience = Mathf.Max(0, offlineProgress.experience);
+            RefreshOfflineGear();
             offlineProgress.hp = Mathf.Clamp(offlineProgress.hp, 1, OfflinePlayerMaxHp());
             offlineProgressLoaded = true;
             SaveOfflineProgress();
@@ -2119,7 +2121,7 @@ namespace IOSVN.TuTien.Core
 
         private const int OfflineMaxHp = 240;
 
-        private int OfflinePlayerMaxHp() => OfflineMaxHp + Mathf.Max(0, offlineProgress.realmIndex) * 65;
+        private int OfflinePlayerMaxHp() => OfflineMaxHp + Mathf.Max(0, offlineProgress.realmIndex) * 65 + OfflineGearHp();
 
         private string OfflineRealmName(int index)
         {
@@ -2162,9 +2164,9 @@ namespace IOSVN.TuTien.Core
 
         private int OfflineInventoryCount()
         {
-            var total = 0;
+            long total = 0;
             foreach (var item in offlineProgress?.items ?? new List<OfflineInventoryStack>()) total += Mathf.Max(0, item?.quantity ?? 0);
-            return total;
+            return (int)Math.Min(total,int.MaxValue);
         }
 
         private OfflineMonsterData FindOfflineMonster(string id)
@@ -2308,48 +2310,23 @@ namespace IOSVN.TuTien.Core
 
         private void AddOfflineInventory(string itemId, int quantity)
         {
-            if (quantity <= 0 || offlineProgress?.items == null) return;
+            if (quantity <= 0 || string.IsNullOrEmpty(itemId) || offlineProgress?.items == null) return;
             foreach (var stack in offlineProgress.items)
-                if (stack.id == itemId) { stack.quantity += quantity; return; }
+                if (stack?.id == itemId) { stack.quantity = (int)Math.Min(int.MaxValue, (long)Mathf.Max(0,stack.quantity) + quantity); return; }
             offlineProgress.items.Add(new OfflineInventoryStack { id = itemId, quantity = quantity });
         }
 
         private bool RemoveOfflineInventory(string itemId, int quantity)
         {
+            if (quantity <= 0 || string.IsNullOrEmpty(itemId)) return false;
             foreach (var stack in offlineProgress?.items ?? new List<OfflineInventoryStack>())
             {
-                if (stack.id != itemId || stack.quantity < quantity) continue;
+                if (stack?.id != itemId || stack.quantity < quantity || (stack.quantity == quantity && IsOfflineWearing(itemId))) continue;
                 stack.quantity -= quantity;
                 if (stack.quantity <= 0) offlineProgress.items.Remove(stack);
                 return true;
             }
             return false;
-        }
-
-        private void ShowOfflineInventory()
-        {
-            if (offlineInventoryRoot != null) { Destroy(offlineInventoryRoot); offlineInventoryRoot = null; return; }
-            offlineInventoryRoot = PanelObject("OfflineInventoryOverlay", content.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0, 0, 0, .76f));
-            var card = PanelObject("InventoryCard", offlineInventoryRoot.transform, new Vector2(.20f, .12f), new Vector2(.80f, .88f), Vector2.zero, Vector2.zero, new Color32(23, 29, 36, 255));
-            ChildText(card.transform, "InventoryTitle", 26, Gold, TextAnchor.MiddleLeft, new Vector2(.05f, .87f), new Vector2(.78f, .98f)).text = "TÚI ĐỒ NGOẠI TUYẾN";
-            ChildText(card.transform, "InventoryCount", 16, Muted, TextAnchor.MiddleRight, new Vector2(.66f, .87f), new Vector2(.94f, .98f)).text = $"{OfflineInventoryCount()} vật phẩm";
-            var shown = 0;
-            foreach (var stack in offlineProgress.items)
-            {
-                if (shown >= 7) break;
-                var item = FindOfflineItem(stack.id);
-                var y1 = .82f - shown * .105f;
-                var row = PanelObject("InventoryItem_" + stack.id, card.transform, new Vector2(.04f, y1 - .09f), new Vector2(.96f, y1), Vector2.zero, Vector2.zero, new Color32(36, 43, 50, 255));
-                var icon = new GameObject("ItemPixel", typeof(RectTransform), typeof(Image)); icon.transform.SetParent(row.transform, false);
-                Place(icon.GetComponent<RectTransform>(), new Vector2(.025f, .10f), new Vector2(.13f, .90f));
-                var sprite = LoadPixelIcon("PixelArt/Items/" + stack.id);
-                icon.GetComponent<Image>().sprite = sprite; icon.GetComponent<Image>().preserveAspect = true;
-                ChildText(row.transform, "ItemName", 17, Cream, TextAnchor.MiddleLeft, new Vector2(.16f, .12f), new Vector2(.76f, .88f)).text = item?.name ?? stack.id;
-                ChildText(row.transform, "ItemQuantity", 17, Gold, TextAnchor.MiddleRight, new Vector2(.77f, .12f), new Vector2(.96f, .88f)).text = "× " + stack.quantity;
-                shown++;
-            }
-            if (shown == 0) ChildText(card.transform, "EmptyInventory", 18, Muted, TextAnchor.MiddleCenter, new Vector2(.08f, .40f), new Vector2(.92f, .60f)).text = "Túi đồ đang trống.";
-            Button("ĐÓNG", new Vector2(.35f, .04f), new Vector2(.65f, .13f), Gold, ShowOfflineInventory, card.transform);
         }
 
         private void StartOfflineHunt(WorldMapPoint point)
@@ -2382,7 +2359,7 @@ namespace IOSVN.TuTien.Core
             PrepareOfflineBattleSkills();
             if (worldView != null) worldView.gameObject.SetActive(false);
             if (explorationMapRoot != null) explorationMapRoot.SetActive(false);
-            if (offlineInventoryRoot != null) { Destroy(offlineInventoryRoot); offlineInventoryRoot = null; }
+            CloseOfflineInventory();
             ClearContent();
 
             offlineBattleRoot = PanelObject("OfflinePixelBattle", content.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, Color.clear);
@@ -2527,7 +2504,7 @@ namespace IOSVN.TuTien.Core
         private int OfflineMonsterAttackDamage(OfflineMonsterData monster)
         {
             var damage = 13 + Mathf.Clamp(Mathf.RoundToInt((monster?.atk ?? 25) * .08f), 0, 110);
-            return damage + UnityEngine.Random.Range(0, 7);
+            return Mathf.Max(2, damage + UnityEngine.Random.Range(0, 7) - OfflineGearDefense());
         }
 
         private void OfflineBattleAction(bool skill, OfflineSkillData selected = null)
@@ -2576,7 +2553,7 @@ namespace IOSVN.TuTien.Core
                 if (kind == "heal") offlineProgress.hp = Mathf.Min(OfflinePlayerMaxHp(), offlineProgress.hp + Mathf.Max(28, rawDamage / 2));
             }
             var armor = VlkOfflineBalance.MonsterArmor(activeOfflineMonster.realm, activeOfflineMonster.def);
-            var damage = Mathf.Max(18, rawDamage - armor);
+            var damage = Mathf.Max(18, rawDamage - armor + OfflineGearAttack());
             if (skill && activeOfflineSkill?.kind == "dot") damage += Mathf.Max(8, damage / 5);
             offlineBattleMonsterHp = Mathf.Max(0, offlineBattleMonsterHp - damage);
             offlineMonsterImage.GetComponent<PixelCreatureAnimator>()?.Hit();
@@ -3954,6 +3931,7 @@ namespace IOSVN.TuTien.Core
             if (authBackdrop != null) { authBackdrop.SetActive(false); Destroy(authBackdrop); authBackdrop = null; }
             status = null;
             statusMin = new Vector2(0.02f, 0.12f); statusMax = new Vector2(0.98f, 0.19f);
+            CloseOfflineInventory();
             if (content == null) return;
             for (var i = content.transform.childCount - 1; i >= 0; i--)
             {
