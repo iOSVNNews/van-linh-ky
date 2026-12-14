@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "kind": "terrain-painting",
+  "totalBytes": 70234998,
+  "assets": [
+    {
+      "id": "world_pham",
+      "file": "world_pham.f0c92b20d09bc61fc6f27277a8a4ce826d897339a4a9e4bb960d0305ecdd97f3.png",
+      "sha256": "f0c92b20d09bc61fc6f27277a8a4ce826d897339a4a9e4bb960d0305ecdd97f3",
+      "bytes": 29764349,
+      "width": 4608,
+      "height": 2880
+    },
+    {
+      "id": "world_tien",
+      "file": "world_tien.be7acfce3113e2dd39101a5003c5b9e553428f4342a3d292fde4e4e0ea86b90e.png",
+      "sha256": "be7acfce3113e2dd39101a5003c5b9e553428f4342a3d292fde4e4e0ea86b90e",
+      "bytes": 40470649,
+      "width": 6144,
+      "height": 2880
+    }
+  ]
+}

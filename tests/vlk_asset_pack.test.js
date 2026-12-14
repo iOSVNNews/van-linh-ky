@@ -1,0 +1,25 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { preparePack } = require('../scripts/vlk-asset-pack');
+test('terrain manifest and immutable pack preserve exact artwork and never stage inside Resources', t=>{
+    const root=fs.mkdtempSync(path.join(os.tmpdir(),'vlk-asset-pack-'));
+    t.after(()=>fs.rmSync(root,{force:true,recursive:true}));
+    const source=path.join(root,'source'),out=path.join(root,'out');
+    fs.mkdirSync(source);
+    const image=Buffer.from('89504e470d0a1a0a0000000d4948445200001000000009000802000000','hex');
+    for(const name of ['world_pham','world_tien'])fs.writeFileSync(path.join(source,name+'_terrain.bytes'),image);
+    assert.throws(()=>preparePack(source,path.join(source,'mistake')),/outside/);
+    const dry=preparePack(source);
+    assert.equal(dry.totalBytes,image.length*2);
+    assert.deepEqual(preparePack(source,out),dry);
+    assert.deepEqual(preparePack(source,out),dry);
+    const written=path.join(out,dry.assets[0].file);
+    assert.deepEqual(fs.readFileSync(written),image);
+    fs.writeFileSync(written,Buffer.from('unexpected'));
+    assert.throws(()=>preparePack(source,out),/exist/);
+    assert.deepEqual(fs.readFileSync(path.join(source,'world_pham_terrain.bytes')),image);
+});
