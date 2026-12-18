@@ -75,7 +75,7 @@ namespace IOSVN.TuTien.Core
             offlineNextPlayerAttackTime = Time.time + 1.25f;
             offlineSkillReadyAt[skill.id] = Time.time + Mathf.Max(1, skill.cd);
             offlineBattleEnergy--;
-            offlinePlayerFighter.GetComponent<PixelCreatureAnimator>()?.Attack();
+            PlayOfflineStrike(true);
             UpdateOfflineSkillPresentation();
             StartCoroutine(ResolveOfflinePropHit(prop));
             return true;

@@ -141,6 +141,45 @@ namespace IOSVN.TuTien.Core
 
         internal J HubPlayer() => hub["player"];
 
+        // Battle.view only sends monsterDef.id. startNpcBattle prefixes even IDs
+        // that already start with npc_ or demon_. Restore the city lookup key.
+        internal LookSpec BattleHumanLook(string id, string gender = null, bool humanoid = false)
+        {
+            if (string.IsNullOrEmpty(id)) return null;
+            if (id.StartsWith("npc_npc_", StringComparison.Ordinal) ||
+                id.StartsWith("npc_demon_", StringComparison.Ordinal) ||
+                id.StartsWith("npc_story_", StringComparison.Ordinal)) id = id.Substring(4);
+            switch (id)
+            {
+                case "TanMien": case "tan_mien": id = "story_tan_mien"; break;
+                case "BaTan": case "ba_tan": id = "story_ba_tan"; break;
+                case "DuHoai": case "du_hoai": id = "story_du_hoai"; break;
+                // Explicit humanoids only. A world boss can also be a beast.
+                case "ty_tien_quan_ho_ve": case "ty_tien_vuong_chien_linh":
+                case "u_minh_tien_quan": case "cuu_u_tien_ton":
+                case "bat_hoang_tien_vuong": case "thai_so_tien_de_hon":
+                case "tien_de_tan_niem": case "hu_khong_thien_ma_ton":
+                    humanoid = true;
+                    break;
+            }
+            if (!humanoid && !id.StartsWith("npc_", StringComparison.Ordinal) &&
+                !id.StartsWith("demon_", StringComparison.Ordinal) &&
+                id != "story_tan_mien" && id != "story_ba_tan" && id != "story_du_hoai") return null;
+            if (string.IsNullOrEmpty(gender))
+                foreach (var npc in hub["npcs"].Items)
+                    if (npc["id"].Str() == id) { gender = npc["gender"].Str(); break; }
+            // Partial hub snapshots can omit the opponent. Fallback from catalog.js.
+            var female = string.IsNullOrEmpty(gender) ? FemaleBattleIds.Contains(id) : gender == "nu" || gender == "f";
+            return HeroSprites.NpcLook(id, female);
+        }
+
+        private static readonly HashSet<string> FemaleBattleIds = new HashSet<string>
+        {
+            "story_ba_tan", "demon_u_minh", "demon_bach_cot_tien", "npc_tuyet_ky", "npc_tuyet_co",
+            "npc_thanh_ha", "npc_bich_dao", "npc_tieu_long_nu", "npc_nang_cung_uyen", "npc_dong_phuong",
+            "npc_da_nguyet", "npc_linh_lung", "npc_tuyet_lien", "npc_phuong_hoang", "npc_bach_hoa"
+        };
+
         internal void BattleRefreshHub(J state)
         {
             if (state.IsObject) AcceptState(state);
@@ -349,13 +388,18 @@ namespace IOSVN.TuTien.Core
             var m = b["m"];
             var id = m["id"].Str();
             var boss = m["packSize"].Int(1) > 1 || b["kind"].Str() == "boss" || b["kind"].Str() == "worldBoss";
-            var still = owner.BattleMonsterSprite(id);
+            var human = CultivatorFigure2D.Available
+                ? owner.BattleHumanLook(m["npcId"].Str(b["npcId"].Str(id)), m["gender"].Str(), m["humanoid"].Bool() || m["isNpc"].Bool())
+                : null;
+            var still = human == null ? owner.BattleMonsterSprite(id) : null;
             var minionCount = Mathf.Clamp(m["minionCount"].Int(), 0, 4);
             var towardPlayer = (playerPos - monsterPos).normalized;
             var cross = new Vector2(-towardPlayer.y, towardPlayer.x);
             for (var i = 0; i < minionCount; i++)
             {
-                var minion = MonsterView.Create(fighterLayer, "Minion" + i, id, still, new Vector2(140, 140));
+                var minion = human != null
+                    ? MonsterView.CreateHuman(fighterLayer, "Minion" + i, human, 140f)
+                    : MonsterView.Create(fighterLayer, "Minion" + i, id, still, new Vector2(140, 140));
                 minions.Add(minion);
                 var progress = (i + 1f) / (minionCount + 1f);
                 var lane = (i - (minionCount - 1) * .5f) * 125f;
@@ -368,7 +412,9 @@ namespace IOSVN.TuTien.Core
             var size = boss ? 290f : m["small"].Bool() ? 170f : 225f;
             monsterArtRole = boss ? VlkBattlePresentation.Role.Boss
                 : m["small"].Bool() ? VlkBattlePresentation.Role.Small : VlkBattlePresentation.Role.Beast;
-            monster = MonsterView.Create(fighterLayer, "Monster", id, still, new Vector2(size, size), m["element"].Str("kim"));
+            monster = human != null
+                ? MonsterView.CreateHuman(fighterLayer, "Monster", human, size)
+                : MonsterView.Create(fighterLayer, "Monster", id, still, new Vector2(size, size), m["element"].Str("kim"));
             hero = FighterView.Create(fighterLayer, "Player", look, FighterView.BattleScale, auraStrength);
             fighterDepthOrder.Clear();
             foreach (var minion in minions) fighterDepthOrder.Add(minion.Rect);
