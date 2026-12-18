@@ -47,3 +47,9 @@ Bảng màu nhuộm: nâu non `#7a5230`, chàm `#2a3f66` / `#4f6f98`, đỏ son 
 ## Tám hệ phái và trang phục gợi ý
 
 Kiếm tu: áo giao lĩnh ngang bắp chân, bao cổ tay da. Pháp tu: ngũ thân tay thụng, họa tiết sao trống đồng. Thể tu: áo cánh hở ngực, đai vải, yên vai da. Quyền tu: áo cánh bó, quấn tay. Đan sư: tứ thân (nữ), áo dài giản dị (nam), hồ lô. Luyện khí sư: áo nâu xắn tay, tạp dề da. Phù sư: giao lĩnh nhẹ, giấy dó cài đai. Ngự thú sư: áo cánh cổ lông, lông chim trên vai. Chi tiết từng tệp: `docs/CHARACTER_ART_PROMPTS.md`, mục Vòng 3.
+
+## Tham chiếu QCBH (đã tra web, chưa đo thư mục game)
+- Thủy mặc pha màu; chân dung lớn có bản tĩnh và bản động; hình nhỏ trong trận tách riêng.
+- Tạo nhân vật 11 nhóm (mũ, tóc sau/trước, mày, mũi, đồ đeo lưng, phụ kiện mặt, y phục, dáng mặt, miệng, mắt). Y phục trên 80 kiểu, tóc trước 25.
+- Khi có thư mục game, đo kích thước mảnh, số lớp, bảng màu trước khi sửa prompt.
+- Nét vẽ yêu cầu (chốt 18/12): bút lông thủy mặc, nét đậm nhạt rõ, viền nâu mực, mảng màu phẳng loang nhẹ, bút khô ở tóc và mép vải. Khối prompt nằm trong `unity_project/docs/CHARACTER_ART_PROMPTS.md`, Vòng 3.

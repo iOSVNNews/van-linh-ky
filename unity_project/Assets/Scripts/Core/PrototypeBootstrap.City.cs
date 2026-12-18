@@ -508,7 +508,7 @@ namespace IOSVN.TuTien.Core
             {
                 try
                 {
-                    var head = CultivatorFigure2D.Create(face, HeroSprites.RandomLook(id, npc["gender"].Str() == "nu"), CultivatorFigure2D.Framing.Head);
+                    var head = CultivatorFigure2D.Create(face, HeroSprites.NpcLook(id, npc["gender"].Str() == "nu"), CultivatorFigure2D.Framing.Head);
                     head.SetFacing(true);
                 }
                 catch (Exception ex) { Debug.LogWarning("resident portrait: " + ex.Message); }
@@ -657,7 +657,7 @@ namespace IOSVN.TuTien.Core
             for (var i = 0; i < CityNpcSpots.Length && i < picks.Count; i++)
             {
                 var npc = picks[i].npc;
-                var look = HeroSprites.RandomLook(npc["id"].Str(), npc["gender"].Str() == "nu");
+                var look = HeroSprites.NpcLook(npc["id"].Str(), npc["gender"].Str() == "nu");
                 var frames = CultivatorFigure2D.Available ? null : HeroSprites.Get(look);
                 if (!CultivatorFigure2D.Available && (frames == null || frames.Length == 0)) continue;
                 var spot = CityNpcSpots[i];

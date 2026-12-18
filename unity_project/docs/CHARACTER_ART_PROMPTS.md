@@ -219,3 +219,108 @@ F. male\eyes_3: vẽ lại cùng phong cách với male\eyes_0..7 còn lại.
 
 Mỗi nhóm A–F xong thì lưu ngay để Claude kiểm tra dần.
 ```
+
+---
+
+## VÒNG 3 — Nhân vật cử động được, đẹp như QCBH, chất Việt cổ (18/12/2026)
+
+**Mục tiêu:** từ màn tạo nhân vật, ra bản đồ, vào thành, tới trận đánh, mọi nhân vật đều là **cùng một rig 2.5D** (các lớp bộ phận gắn xương, đi / chạy / đánh / niệm chú / bị thương / ngã). Không dùng tranh tĩnh nguyên bức như ảnh trong `Resources/VLKStory` — những ảnh đó chỉ là chân dung hội thoại. Đẹp ngang QCBH về độ tinh xảo, nhưng **bản sắc Việt cổ (Âu Lạc, Lý, Trần)**. Không sao chép nhân vật hay trang phục của game nào.
+
+Dùng nguyên quy trình ở trên: khung `body_*.png` / `head_*.png` mới, vẽ xám theo **Quy tắc độ sáng**, nền `#00FF00`, lưu vào `ArtSource\ModularParts\male\` và `...\female\`, rồi chạy `import_painted.py`. Bộ nhập đọc tệp theo tên nên nhận được `outfit_6`, `outfit_7`... mà không cần sửa mã.
+
+### Câu thêm vào PROMPT CHUNG (dán ngay sau phần STYLE)
+
+```
+CULTURAL DIRECTION: ancient Vietnamese (Au Lac, Ly and Tran dynasties) wuxia-fantasy, NOT Chinese hanfu.
+Visual vocabulary to use: ao giao linh (cross-collar robe tied at the right side), ao tu than (four-panel
+open robe worn with a sash), ao ngu than, short ao canh jacket, yem (diamond bodice), vay dup skirt,
+khan mo qua (crow-beak headscarf), non quai thao (wide palm-leaf hat with silk straps), khan xep (folded
+turban), Dong Son feather headdress, leg wraps (xa cap), bare feet or cloth shoes, bronze-drum sun-star
+and Lac bird motifs, wave and thuong luong (water dragon) tattoos. Fabric looks hand-woven: ramie, silk,
+indigo-dyed cotton, brown-dyed cotton, subtle woven texture. Elegant, graceful and dignified, with
+premium painterly detail. Avoid Chinese dragon-robe, pagoda-roof hats and Japanese kimono shapes.
+```
+
+### Câu thêm vào PROMPT CHUNG — nét vẽ kiểu QCBH (dán ngay sau khối CULTURAL DIRECTION)
+
+```
+BRUSH AND RENDERING STYLE (Chinese ink-wash xianxia game portrait look): confident calligraphic brush
+outlines with clearly varying line weight (thick at the outer silhouette and fabric folds, hair-thin on
+face, fingers and fine ornament), outline colour a dark warm ink brown instead of pure black. Flat
+colour masses with soft ink-wash gradients and slightly wet, bleeding edges, dry-brush streaks in hair
+and cloth edges, a few loose ink splashes, no airbrushed 3D shine, no photo-realism, no glossy plastic
+skin. Faces: slender, refined, calm expressions, small mouth, long gentle eyes with a single dark
+upper lash line. Flowing sleeves and sashes drawn with long elegant curves. Each body part is a
+separate clean piece on its own canvas: no cast shadow from neighbouring parts, no background scenery.
+```
+
+Bảng màu gợi ý để nhuộm trong game (không đưa vào ảnh xám): nâu non `#7a5230`, chàm `#2a3f66` / `#4f6f98`, đỏ son `#a8321e`, vàng nghệ `#d8a52a`, ngà `#ece4d0`, đồng thau `#b8894a`, xanh rêu `#5a6a3a`.
+
+### A. Tám hệ phái — trang phục mới `outfit_6` … `outfit_13` (nam + nữ = 16 tệp)
+
+Dùng prompt mục 9 (Y phục) ở trên, thay `{TYPE}` bằng dòng tương ứng. Vẫn giữ A-pose, khoảng xanh giữa tay áo và thân, bàn chân đúng vạch đất.
+
+| Tệp | Hệ phái | `{TYPE}` |
+| --- | --- | --- |
+| `outfit_6` | Kiếm tu | ao giao linh to mid-calf, narrow sleeves with leather wrist guards, cloth belt with a sword-hanging loop at the left hip, leg wraps over trousers, light cloth shoes. Lean and sharp silhouette. |
+| `outfit_7` | Pháp tu | wide-sleeved ao ngu than in layered thin silk, long front panels that flutter, bronze-drum sun-star embroidery on the chest in mid-gray, a sash with hanging talisman cord. Flowing, mystical. |
+| `outfit_8` | Thể tu | sleeveless or short-sleeved ao canh open at the chest, broad cloth waist-wrap, knee-length trousers, thick leather shoulder harness and bracers. Muscular and heavy. Bare arms and chest are skin (drawn in skin gray 90–100%). |
+| `outfit_9` | Quyền tu | short close-fitting ao canh with side ties, knotted waistband, tapered trousers, wrapped hands and forearms up to the elbow, bare feet. Agile fighter look. |
+| `outfit_10` | Đan sư | nam: long ao dai-style tunic with a plain collar; nu: ao tu than with the front flaps tied at the waist and a yem underneath. A herb pouch and a small gourd hang from the belt. Gentle, scholarly. |
+| `outfit_11` | Luyện khí sư (thợ rèn) | thick brown ao canh with the sleeves rolled to the elbow, heavy leather apron over the chest and legs, tool belt, trousers tucked into leg wraps. Practical, sturdy. |
+| `outfit_12` | Phù sư | ao giao linh in light fabric with a long front hem, wide sash, paper talisman strips (giay do) tucked in the sash and hanging from the sleeves. Subtle woven pattern at 55–70% only. |
+| `outfit_13` | Ngự thú sư | short ao canh with a fur-trimmed collar and shoulder mantle, feather ornaments on the shoulders, strap with a whistle and a small bone charm, loose trousers with leg wraps. Wild, outdoorsy. |
+
+Nữ: thêm "feminine cut"; `outfit_10` và `outfit_13` có thể có váy đụp ngắn. Nữ không dùng `outfit_8` hở ngực: vẽ áo yếm khoác ngoài che kín.
+
+### B. Mũ và trang sức mới (khung `head_*.png`) — `hat_6` … `hat_11`
+
+Dùng prompt mục 10 (Mũ / trang sức).
+
+| Tệp | `{TYPE}` |
+| --- | --- |
+| `hat_6` | non quai thao: wide flat palm-leaf hat with silk chin straps hanging to the chest |
+| `hat_7` | khan mo qua: black crow-beak headscarf folded with a pointed front |
+| `hat_8` | khan xep: tightly folded turban of layered cloth, flat on top |
+| `hat_9` | Dong Son feather headdress: a band with tall curved bird feathers, a bronze sun-star disc on the front |
+| `hat_10` | mao Ly: ceremonial hat with upturned wing-like side panels and a gold band |
+| `hat_11` | mu tru Tran: pointed war helmet with a plume and a neck guard of overlapping plates |
+
+Ấn ký mới (`mark_6` … `mark_8`, dùng prompt mục 7): `mark_6` chim Lạc đang bay · `mark_7` sao mặt trời trống đồng · `mark_8` sóng nước hình thuồng luồng.
+
+### C. Đối chiếu nhân vật thiết kế sẵn (46 NPC và phản diện)
+
+Ngoại hình đã khai báo trong `Assets/Scripts/Core/HeroSprites.cs` (bảng `DesignedNpcLooks`), dùng được ngay với bộ phận cũ. Họ có tên giống nhân vật tiểu thuyết sẵn có nhưng **ngoại hình là thiết kế gốc**, chỉ theo dữ liệu game (phái, hệ, giới tính, cảnh giới). Khi có phần Việt cổ mới, đổi chỉ số `to` / `hat` / `ma` trong bảng đó. Gợi ý:
+
+| Nhóm | Chỉ số mới gợi ý |
+| --- | --- |
+| Đan sư (Hàn Lập, Thanh Hà, Bách Hoa, Tuyết Liên, Nam Cung Uyển, Đan Hoàng) | `to=10`; đại năng thêm `hat=8` hoặc `hat=10` |
+| Kiếm tu (Lục Tuyết Kỳ, Băng Dao, Vân Mộng, Lâm Kinh Vũ, Dương Quá, Tiểu Long Nữ, Độc Cô, Lôi Chấn, Tam Thiên) | `to=6`; cao thủ `hat=7` |
+| Pháp tu (Tiêu Viêm, Bích Dao, Hư Trúc, Đông Phương, Thanh Vân Tử, Dạ Nguyệt, Linh Lung, Phượng Hoàng, Thiên Hỏa, Tiêu Dao) | `to=7`; đạo tổ `hat=10` |
+| Thể tu / Quyền tu (Bạch Tiểu Thuần, Lệ Phi Vũ, Thạch Hạo, Diệp Phàm, Huyền Vũ, Vô Cực) | `to=8` hoặc `to=9` |
+| Thợ rèn / Phù sư / Ngự thú | `to=11` / `to=12` / `to=13` |
+| Phản diện ma tu | giữ chỉ số hiện tại, thêm `hat=9` (lông chim đen), `hat=11` cho Ma Hoàng / Ma Tổ |
+
+### D. Nhân vật cốt truyện (hiện chỉ là tranh tĩnh)
+
+`TanMien`, `BaTan`, `DuHoai` mới có chân dung hội thoại. Để họ cũng cử động như nhân vật khác, thêm một ngoại hình rig cho mỗi người (bảng `DesignedNpcLooks`, khóa `story_tan_mien`...) dựa trên ảnh sẵn có: Tàn Miên (nữ, bím tóc dài, áo chàm, thắt lưng nâu vàng), Bá Tàn (nữ lớn tuổi, khăn mỏ quạ nâu, áo nâu), Du Hoài (nam trung niên, búi tó, râu, áo tơi bằng rơm). Chân dung hội thoại giữ nguyên.
+
+### E. Hình trong trận khớp trang phục
+
+Người chơi đã dùng cùng một rig (`CultivatorFigure2D`) ở màn tạo, bản đồ, hồ sơ và trận (`BattleFx.cs`), nên áo, tóc, màu đã chọn đi theo vào trận. Còn kiểm tra: ghi chú README nói hình trận **ngoại tuyến** chưa đồng bộ trang phục. Khi có Unity, chạy `QcbhPreview.ReviewSkinnedCharacters` với từng kiểu áo mới để xác nhận.
+
+### Khi ảnh mới có đủ (việc mã còn lại)
+
+Chưa sửa các con số này vì áo thiếu ảnh sẽ làm nhân vật mất lớp: `CultivatorFigure2D.cs` dòng `{ "to", 6 }`, `{ "hat", 6 }`, `{ "ma", 6 }` · `AvatarComposer.Counts` · các mảng tên trong `PrototypeBootstrap.Creator.cs` (mục `to`, `hat`, `ma`). Sau khi `import_painted.py` + `build_atlas.py` chạy xong và atlas được nhập vào Unity, nâng các số này lên 14 / 12 / 9 và thêm tên tiếng Việt.
+
+### F. Tham chiếu QCBH đã tra trên mạng (18/12/2026)
+
+Chỉ ghi điều có nguồn; chưa đo được kích thước thật vì chưa có thư mục game.
+
+- Phong cách: tranh thủy mặc (水墨) pha màu, chân dung lớn là điểm mạnh nhất của game (bài tổng hợp trên Toutiao).
+- Chân dung có bản tĩnh và bản "động" (动态立绘). Mod còn tách riêng "tiểu nhân" (小人, hình nhỏ trong trận) với chân dung (Steam Workshop).
+- Màn tạo nhân vật có 11 nhóm: mũ, tóc sau, lông mày, mũi, đồ đeo lưng, phụ kiện mặt, y phục, dáng mặt, miệng, mắt, tóc trước (TapTap/Toutiao).
+- Quy mô lựa chọn: y phục đánh số đến trên 80, tóc trước đến 25, phụ kiện mặt đến 13. VLK hiện có 6 y phục và 10 tóc, nên mỗi phái 1 bộ là mức tối thiểu, chưa phải mức "như QCBH".
+- Mỗi bộ phận ảnh hưởng điểm "mị lực" (cao nhất gọi là "tiên tư"). Đây là ý tưởng game, không cần chép.
+
+Hệ quả cho prompt: giữ nét viết bút lông có đậm nhạt, mảng màu phẳng có loang nhẹ, viền tối hơn mảng chính; mỗi mảnh vẽ riêng trên nền trong suốt; thêm lớp "đồ đeo lưng" (cape) cho từng phái thay vì chỉ 1 kiểu.
