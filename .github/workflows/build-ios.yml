@@ -154,6 +154,10 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
+      - name: Install Unity Editor and iOS Build Support
+        if: ${{ inputs.use_prebuilt_xcode != true && github.event_name != 'push' }}
+        run: bash .github/scripts/install_unity_ios.sh
+
       - uses: game-ci/unity-builder@v5.0.0
         if: ${{ inputs.use_prebuilt_xcode != true && github.event_name != 'push' }}
         env:

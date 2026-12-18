@@ -121,6 +121,7 @@ namespace IOSVN.TuTien.Core
         private RectTransform offlinePlayerFighter;
         private RectTransform offlineMonsterFighter;
         private Image offlineMonsterImage;
+        private FighterView offlineHeroRig, offlineEnemyRig;
         private VlkOfflineBossArt offlineBossArt;
         private Image offlinePlayerHealthFill;
         private Image offlinePlayerManaFill;
@@ -230,6 +231,7 @@ namespace IOSVN.TuTien.Core
                 playerPosition += input * ((manual ? 330f : 155f) * Time.deltaTime);
                 playerPosition.x = Mathf.Clamp(playerPosition.x, -bounds.width * .45f, bounds.width * .45f);
                 playerPosition.y = Mathf.Clamp(playerPosition.y, -bounds.height * .31f, bounds.height * .32f);
+                if (offlineHeroRig != null) offlineHeroRig.Moving = (playerPosition - offlinePlayerBattlePosition).sqrMagnitude > .0001f;
                 offlinePlayerBattlePosition = playerPosition;
                 offlinePlayerFighter.localPosition = playerPosition + Vector2.up * Mathf.Sin(offlineBattleMotionTime * 7f) * 3f;
             }
@@ -247,6 +249,7 @@ namespace IOSVN.TuTien.Core
                 enemyPosition = Vector2.MoveTowards(enemyPosition, target, speed * Time.deltaTime);
                 enemyPosition.x = Mathf.Clamp(enemyPosition.x, -bounds.width * .45f, bounds.width * .45f);
                 enemyPosition.y = Mathf.Clamp(enemyPosition.y, -bounds.height * .31f, bounds.height * .32f);
+                if (offlineEnemyRig != null) offlineEnemyRig.Moving = (enemyPosition - offlineMonsterFighter.localPosition).sqrMagnitude > .0001f;
                 offlineMonsterFighter.localPosition = enemyPosition;
 
                 if (canAutomate && distance < 250f && now >= offlineNextPlayerAttackTime)
@@ -270,7 +273,9 @@ namespace IOSVN.TuTien.Core
                     offlineNextEnemyAttackTime = Time.time + 1.15f;
                     var damage = OfflineMonsterAttackDamage(activeOfflineMonster);
                     offlineProgress.hp = Mathf.Max(0, offlineProgress.hp - damage);
-                    offlineMonsterImage.GetComponent<PixelCreatureAnimator>()?.Attack();
+                    if (offlineEnemyRig != null) offlineEnemyRig.Play(FighterAction.Attack);
+                    else offlineMonsterImage.GetComponent<PixelCreatureAnimator>()?.Attack();
+                    if (offlineHeroRig != null) offlineHeroRig.Play(offlineProgress.hp <= 0 ? FighterAction.Down : FighterAction.Hurt);
                     offlinePlayerFighter.GetComponent<PixelCreatureAnimator>()?.Hit();
                     offlinePlayerFighter.GetComponent<Image>().color = new Color32(255, 137, 112, 255);
                     StartCoroutine(AnimateOfflineMonsterEffect());
@@ -2361,9 +2366,12 @@ namespace IOSVN.TuTien.Core
             var b = VlkBattlePresentation.SizeAtDepth(offlineMonsterArtRole, enemy.y, bounds.height, bounds.height, offlineMonsterFighter.sizeDelta.y);
             var lookX = offlineActionRunning && offlinePropTarget != null && offlinePropTarget.Intact
                 ? offlinePropTarget.Center.x : enemy.x;
-            offlinePlayerFighter.localScale = new Vector3(lookX > player.x ? -a : a, a, 1);
+            // The rig mirrors its own layers. Keep the parent scale positive.
+            if (offlineHeroRig != null) offlineHeroRig.FaceRight = lookX > player.x;
+            if (offlineEnemyRig != null) offlineEnemyRig.FaceRight = player.x > enemy.x;
+            offlinePlayerFighter.localScale = new Vector3(offlineHeroRig == null && lookX > player.x ? -a : a, a, 1);
             if (offlineBossArt == null)
-                offlineMonsterFighter.localScale = new Vector3(player.x < enemy.x ? -b : b, b, 1);
+                offlineMonsterFighter.localScale = new Vector3(offlineEnemyRig == null && player.x < enemy.x ? -b : b, b, 1);
             else
                 offlineBossArt.Show(Time.time, offlineNextEnemyAttackTime - Time.time,
                     !offlineActionRunning && distance < 178f && Time.time >= offlineEnemyStunnedUntil, player.x < enemy.x, b);
@@ -2425,23 +2433,34 @@ namespace IOSVN.TuTien.Core
             offlinePlayerHealthFill = MakeBattleHealthBar(playerHud.transform, new Vector2(.04f, .40f), new Vector2(.96f, .65f), VlkCombatHudSkin.Health);
             offlinePlayerManaFill = MakeBattleHealthBar(playerHud.transform, new Vector2(.04f, .10f), new Vector2(.96f, .35f), VlkCombatHudSkin.Energy);
 
-            var cultivatorFrames = PixelCreatureArt.Frames("player_cultivator");
-            offlinePlayerFighter = MakeBattleFighter("PixelCultivator", cultivatorFrames != null ? cultivatorFrames[0] : CreateCultivatorSprite(offlinePreviewState != null && offlinePreviewState.player != null ? offlinePreviewState.player.appearanceColors : null), new Vector2(.28f, .48f), new Vector2(114, 172));
-            offlinePlayerFighter.GetComponent<Image>().rectTransform.localScale = new Vector3(-1f, 1f, 1f);
-            if (cultivatorFrames != null) offlinePlayerFighter.gameObject.AddComponent<PixelCreatureAnimator>().SetMonster("player_cultivator");
-            var weaponSprite = PixelWeaponArt.ForClass(offlineProgress.monClass);
-            if (weaponSprite != null)
+            offlineHeroRig = offlineEnemyRig = null;
+            var useRig = CultivatorFigure2D.Available;
+            if (useRig)
             {
-                var weapon = new GameObject("EquippedPixelWeapon", typeof(RectTransform), typeof(Image));
-                weapon.transform.SetParent(offlinePlayerFighter, false);
-                var weaponRect = weapon.GetComponent<RectTransform>();
-                weaponRect.anchorMin = weaponRect.anchorMax = new Vector2(.79f, .44f);
-                weaponRect.sizeDelta = new Vector2(64f, 64f);
-                var weaponImage = weapon.GetComponent<Image>();
-                weaponImage.sprite = weaponSprite;
-                weaponImage.preserveAspect = true;
-                weaponImage.raycastTarget = false;
+                var host = MakeBattleFighterImage("Cultivator", null, new Vector2(.28f, .48f), new Vector2(114, 172), out offlinePlayerFighter);
+                offlineHeroRig = FighterView.AttachOffline(host, LookOf(hub["player"]));
             }
+            else
+            {
+                var cultivatorFrames = PixelCreatureArt.Frames("player_cultivator");
+                offlinePlayerFighter = MakeBattleFighter("PixelCultivator", cultivatorFrames != null ? cultivatorFrames[0] : CreateCultivatorSprite(offlinePreviewState != null && offlinePreviewState.player != null ? offlinePreviewState.player.appearanceColors : null), new Vector2(.28f, .48f), new Vector2(114, 172));
+                offlinePlayerFighter.GetComponent<Image>().rectTransform.localScale = new Vector3(-1f, 1f, 1f);
+                if (cultivatorFrames != null) offlinePlayerFighter.gameObject.AddComponent<PixelCreatureAnimator>().SetMonster("player_cultivator");
+                var weaponSprite = PixelWeaponArt.ForClass(offlineProgress.monClass);
+                if (weaponSprite != null)
+                {
+                    var weapon = new GameObject("EquippedPixelWeapon", typeof(RectTransform), typeof(Image));
+                    weapon.transform.SetParent(offlinePlayerFighter, false);
+                    var weaponRect = weapon.GetComponent<RectTransform>();
+                    weaponRect.anchorMin = weaponRect.anchorMax = new Vector2(.79f, .44f);
+                    weaponRect.sizeDelta = new Vector2(64f, 64f);
+                    var weaponImage = weapon.GetComponent<Image>();
+                    weaponImage.sprite = weaponSprite;
+                    weaponImage.preserveAspect = true;
+                    weaponImage.raycastTarget = false;
+                }
+            }
+            var enemyLook = useRig ? BattleHumanLook(activeOfflineMonster.id) : null;
             var bossLook = VlkOfflineBossArt.Select(activeOfflineMonster.id, provinceId, cave);
             var bossSprite = VlkOfflineBossArt.Load(bossLook);
             var fauna = VlkHuntFauna.Find(provinceId, activeOfflineMonster.id, cave);
@@ -2455,7 +2474,9 @@ namespace IOSVN.TuTien.Core
                 : monsterSize.x >= 190f ? VlkBattlePresentation.Role.Beast : VlkBattlePresentation.Role.Small;
             VlkOfflineContactShadow.Attach(offlinePlayerFighter);
             VlkOfflineContactShadow.Attach(offlineMonsterFighter);
-            if (offlineBossArt == null)
+            if (enemyLook != null)
+                offlineEnemyRig = FighterView.AttachOffline(offlineMonsterImage, enemyLook);
+            else if (offlineBossArt == null)
             {
                 var pose = offlineMonsterImage.gameObject.AddComponent<PixelCreatureAnimator>();
                 if (fauna != null) pose.SetPaintedHuntMonster(fauna, activeOfflineMonster.id);
@@ -2591,8 +2612,14 @@ namespace IOSVN.TuTien.Core
             offlineActionRunning = true;
             offlineNextPlayerAttackTime = Time.time + (skill ? 1.25f : .90f);
             if (skill && activeOfflineSkill != null) offlineSkillReadyAt[activeOfflineSkill.id] = Time.time + Mathf.Max(1, activeOfflineSkill.cd);
-            offlinePlayerFighter.GetComponent<PixelCreatureAnimator>()?.Attack();
+            PlayOfflineStrike(skill);
             StartCoroutine(ResolveOfflineBattleTurn(skill));
+        }
+
+        private void PlayOfflineStrike(bool skill)
+        {
+            if (offlineHeroRig != null) offlineHeroRig.Play(skill ? FighterAction.Cast : FighterAction.Attack);
+            else offlinePlayerFighter.GetComponent<PixelCreatureAnimator>()?.Attack();
         }
 
         private IEnumerator ResolveOfflineBattleTurn(bool skill)
@@ -2625,7 +2652,8 @@ namespace IOSVN.TuTien.Core
             var damage = Mathf.Max(18, rawDamage - armor + OfflineGearAttack());
             if (skill && activeOfflineSkill?.kind == "dot") damage += Mathf.Max(8, damage / 5);
             offlineBattleMonsterHp = Mathf.Max(0, offlineBattleMonsterHp - damage);
-            offlineMonsterImage.GetComponent<PixelCreatureAnimator>()?.Hit();
+            if (offlineEnemyRig != null) offlineEnemyRig.Play(offlineBattleMonsterHp <= 0 ? FighterAction.Down : FighterAction.Hurt);
+            else offlineMonsterImage.GetComponent<PixelCreatureAnimator>()?.Hit();
             for (var n = 0; n < 5; n++)
             {
                 offlineMonsterFighter.anchoredPosition = enemyHome + new Vector2(UnityEngine.Random.Range(-9, 10), UnityEngine.Random.Range(-6, 7));

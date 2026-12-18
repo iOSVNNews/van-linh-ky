@@ -783,6 +783,19 @@ namespace IOSVN.TuTien.Core
         private bool hasGround;
         private float speed, stride, strikeFrom, strikeUntil = -1f;
         private bool strikePounce;
+        private FighterView humanoid;
+        private bool pendingStrike;
+
+        // Use the same actor for depth, targeting and VFX. Do not spawn a second
+        // monster image behind the rig. Beast rendering below is unchanged.
+        internal static MonsterView CreateHuman(RectTransform parent, string name, LookSpec look, float height)
+        {
+            var actor = FighterView.Create(parent, name, look, height / 110f, 0f);
+            var result = actor.gameObject.AddComponent<MonsterView>();
+            result.Rect = actor.Rect;
+            result.humanoid = actor;
+            return result;
+        }
 
         /// <summary>The beast strikes: a pounce leaps in then bites, otherwise it rears up and claws / bites.</summary>
         public void Strike(float seconds, bool pounce, float delay = 0f)
@@ -790,6 +803,7 @@ namespace IOSVN.TuTien.Core
             strikeFrom = Time.unscaledTime + Mathf.Max(0f, delay);
             strikeUntil = strikeFrom + Mathf.Max(.12f, seconds);
             strikePounce = pounce;
+            pendingStrike = humanoid != null;
         }
 
         /// <summary>Its ground position this frame (without lunges and screen shake): drives the run cycle.</summary>
@@ -884,12 +898,34 @@ namespace IOSVN.TuTien.Core
             return image;
         }
 
-        public void Hit(float seconds = .16f) { flashUntil = Time.unscaledTime + seconds; }
+        public void Hit(float seconds = .16f)
+        {
+            if (humanoid != null) humanoid.Play(FighterAction.Hurt);
+            else flashUntil = Time.unscaledTime + seconds;
+        }
 
-        public void Die() { if (dieAt < 0) dieAt = Time.unscaledTime; }
+        public void Die()
+        {
+            if (dieAt >= 0) return;
+            dieAt = Time.unscaledTime;
+            pendingStrike = false;
+            if (humanoid != null) humanoid.Play(FighterAction.Down);
+        }
 
         private void Update()
         {
+            if (humanoid != null)
+            {
+                humanoid.FaceRight = FaceRight;
+                humanoid.Moving = dieAt < 0 && speed > 8f;
+                if (pendingStrike && Time.unscaledTime >= strikeFrom)
+                {
+                    pendingStrike = false;
+                    if (Time.unscaledTime < strikeUntil)
+                        humanoid.Play(strikePounce ? FighterAction.Attack : FighterAction.Cast);
+                }
+                return;
+            }
             time += Time.unscaledDeltaTime;
             Show();
         }
@@ -1018,7 +1054,8 @@ namespace IOSVN.TuTien.Core
             rect.anchorMin = rect.anchorMax = new Vector2(.5f, .5f);
             rect.pivot = new Vector2(.5f, 0f);
             var scale = Mathf.Clamp(pixelScale, .65f, 2.9f);
-            var painted = AvatarComposer.CombatIllustration(look);
+            var useRig = CultivatorFigure2D.Available;
+            var painted = useRig ? null : AvatarComposer.CombatIllustration(look);
             var characterHeight = 110f * scale;
             rect.sizeDelta = painted != null
                 ? new Vector2(characterHeight * painted.rect.width / painted.rect.height, characterHeight)
@@ -1030,14 +1067,9 @@ namespace IOSVN.TuTien.Core
             view.Rect = rect;
             view.look = look;
             view.paintedBody = painted;
-            view.frames = painted == null ? HeroSprites.Get(look) : null;
+            view.frames = !useRig && painted == null ? HeroSprites.Get(look) : null;
             var auraBack = Layer(rect, "AuraBack");
-            if (CultivatorFigure2D.Available)
-            {
-                rect.sizeDelta = new Vector2(characterHeight * CultivatorFigure2D.Width / CultivatorFigure2D.Height, characterHeight);
-                view.rig = CultivatorFigure2D.Create(rect, look);
-                view.rig.Running = true;
-            }
+            if (useRig) view.BindRig(characterHeight);
             view.body = Layer(rect, "Body", painted != null);
             if (view.rig != null) view.body.enabled = false;
             if (view.body is AnimatedPortraitImage animatedFigure) animatedFigure.SetAppearance(look);
@@ -1055,6 +1087,24 @@ namespace IOSVN.TuTien.Core
             }
             else { auraBack.enabled = false; auraFront.enabled = false; }
             view.Show();
+            return view;
+        }
+
+        private void BindRig(float height)
+        {
+            Rect.sizeDelta = new Vector2(height * CultivatorFigure2D.Width / CultivatorFigure2D.Height, height);
+            rig = CultivatorFigure2D.Create(Rect, look);
+            rig.Running = true;
+        }
+
+        // The offline arena owns the foot anchor, depth, shadow and hit target.
+        internal static FighterView AttachOffline(Image host, LookSpec look)
+        {
+            var view = host.gameObject.AddComponent<FighterView>();
+            view.Rect = host.rectTransform;
+            view.look = look;
+            host.enabled = false;
+            view.BindRig(view.Height);
             return view;
         }
 

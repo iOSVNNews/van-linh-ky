@@ -74,11 +74,18 @@ namespace IOSVN.TuTien.Core
 
         internal LookSpec PvpLook(J side)
         {
-            var text = side["look"].Str();
-            var female = side["gender"].Str() == "nu";
-            if (string.IsNullOrEmpty(text)) return HeroSprites.RandomLook(side["name"].Str("?"), female);
-            var look = LookSpec.Parse(text);
-            return look.Fill(AvatarComposer.Default(look.Get("g", female ? "f" : "m") == "f"));
+            // Arena snapshots normally put wornLook in "look". Some snapshots also
+            // include the separate equipped overlay and the creator's cosmetic weapon.
+            var chosen = LookSpec.Parse(side["look"].Str());
+            var look = LookSpec.Parse(side["lookWorn"].Str()).Fill(chosen);
+            foreach (var key in new[] { "wp", "wc" })
+                if (chosen.Get(key) != "") look.Set(key, chosen.Get(key));
+            var female = look.Get("g", side["gender"].Str() == "nu" ? "f" : "m") == "f";
+            var colors = side["appearanceColors"];
+            if (colors["hair"].Str() != "" || colors["outfit"].Str() != "" || colors["eyes"].Str() != "")
+                return look.Fill(HeroSprites.LegacyLook(female, colors["hair"].Str(), colors["outfit"].Str(), colors["eyes"].Str()));
+            if (look.ToString().Length == 0) return HeroSprites.RandomLook(side["name"].Str("?"), female);
+            return look.Fill(AvatarComposer.Default(female));
         }
 
         internal void PvpFinished()
